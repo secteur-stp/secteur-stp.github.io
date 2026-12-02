@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#1b4a86">
+<title>Secteur STP — quiz des rues</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600;700&family=Barlow+Condensed:wght@600;700;800&display=swap" rel="stylesheet">
+<link rel="icon" href="logo.png"><link rel="apple-touch-icon" href="logo.png">
+<style>
+:root{--nuit:#081a36;--nuit2:#123a6b;--patch:#245a9c;--ciel:#4aa3ef;--jaune:#4aa3ef;--blanc:#ffffff;--rouge:#ff4d4f;--vert:#3ddc97;--bleu:#7cc4ff;--line:rgba(124,196,255,.35)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;color:var(--blanc);font-family:"Barlow",-apple-system,BlinkMacSystemFont,sans-serif;background:var(--nuit)}
+body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
+.disp,.q,header .tabs button,#home h2,button.y,.big{font-family:"Barlow Condensed","Barlow",sans-serif}
+header{position:relative;flex:none;overflow:hidden;background:radial-gradient(120% 140% at 15% 0%,#2f6db5 0%,#1b4a86 38%,#0c2448 75%,var(--nuit) 100%);padding:10px 14px 0}
+header:before{content:"";position:absolute;right:-40px;top:-58px;width:240px;height:245px;background:url(emblem.png) center/contain no-repeat;opacity:.28;transform:rotate(-6deg);pointer-events:none}
+header:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(8,26,54,.5) 0%,rgba(8,26,54,0) 55%);pointer-events:none}
+.brand{display:flex;align-items:center;gap:12px;position:relative;z-index:1;min-height:64px;padding-left:2px}
+.brand img{width:58px;height:58px;border-radius:50%;box-shadow:0 0 0 3px rgba(74,163,239,.55),0 6px 18px rgba(0,0,0,.45)}
+.t1{font-family:"Barlow Condensed",sans-serif;font-weight:800;font-size:32px;letter-spacing:1.5px;line-height:1;text-transform:uppercase;text-shadow:0 2px 0 #06132a,0 0 12px rgba(74,163,239,.35)}
+.t1 b{color:var(--bleu)}
+.t2{font-family:"Barlow Condensed",sans-serif;font-weight:600;font-size:13px;letter-spacing:3px;color:#bfe0ff;opacity:.85;margin-top:3px;text-transform:uppercase}
+header .tabs{display:flex;gap:6px;margin:12px -2px 10px;background:rgba(4,14,32,.35);backdrop-filter:blur(2px);padding:4px;border-radius:14px;border:1px solid var(--line);position:relative;z-index:1}
+header .tabs button{flex:1;background:none;border-radius:10px;padding:10px 2px;font-size:14.5px;font-weight:700;letter-spacing:.4px;white-space:nowrap;text-transform:uppercase;color:#8fb3da}
+header .tabs button.on{color:#fff;background:linear-gradient(180deg,#3f8fdc,#2462ab);box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 2px 8px rgba(0,0,0,.35)}
+button{font:inherit;border:0;border-radius:12px;padding:12px 14px;background:var(--nuit2);color:var(--blanc);cursor:pointer;transition:transform .08s}
+button:active{transform:scale(.97)}
+button.y{background:linear-gradient(180deg,#ffffff,#dbeeff);color:#0d3a73;font-weight:800;font-size:18px;letter-spacing:1px;text-transform:uppercase;box-shadow:0 3px 0 #2a6cb8,0 6px 16px rgba(0,0,0,.35)}
+button.o{background:rgba(74,163,239,.12);border:2px solid var(--ciel);color:#fff;font-weight:800;font-family:"Barlow Condensed",sans-serif;font-size:18px;letter-spacing:1px;text-transform:uppercase}
+button.sm{padding:6px 12px;font-size:14px;border:1px solid var(--line);background:rgba(4,14,32,.35)}
+button:disabled{opacity:.45}
+#top{background:linear-gradient(180deg,#123a6b,#0d2d57);padding:10px 14px 0;flex:none;border-top:1px solid var(--line)}
+#bot{background:var(--nuit);padding:12px 14px calc(62px + env(safe-area-inset-bottom));flex:none;border-top:1px solid var(--line)}
+#mapWrap{position:relative;flex:1;min-height:0}
+#map{position:absolute;inset:0;background:#0a1f3f}
+#fondBtn{position:absolute;z-index:900;top:10px;right:10px;padding:7px 12px;font-size:13px;background:rgba(8,26,54,.85);border:1px solid var(--line)}
+.q{font-size:25px;font-weight:800;line-height:1.1;flex:1;letter-spacing:.3px}
+.qrow{display:flex;gap:10px;align-items:flex-start}
+.meta{font-size:14px;color:#bfe0ff;opacity:.85;display:flex;justify-content:space-between;align-items:center;margin:4px 0 8px}
+.row{display:flex;gap:10px;margin-top:4px;flex-wrap:wrap}.row button{flex:1}
+.fb{font-size:15px;margin-top:6px;opacity:.95}
+#home{position:absolute;inset:0;z-index:1500;overflow:auto;padding:14px 16px 40px;background:radial-gradient(90% 60% at 50% 0%,#14427c 0%,var(--nuit) 70%)}
+#home h2{font-size:16px;color:var(--bleu);margin:18px 0 8px;text-transform:uppercase;letter-spacing:3px;font-weight:700;display:flex;align-items:center;gap:8px}
+#home h2:after{content:"";flex:1;height:1px;background:var(--line)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.chip{padding:12px;border-radius:14px;background:linear-gradient(180deg,rgba(36,90,156,.55),rgba(18,58,107,.55));border:2px solid rgba(124,196,255,.15);text-align:left;font-weight:600}
+.chip.full{grid-column:1/-1}
+.chip.on{border-color:var(--ciel);background:linear-gradient(180deg,#2f72bf,#1d4f8f);box-shadow:0 0 0 3px rgba(74,163,239,.18)}
+.chip small{display:block;opacity:.75;font-size:12px;margin-top:2px;font-weight:400}
+.big{width:100%;margin-top:22px;padding:16px;font-size:20px}
+.prog{height:5px;background:rgba(124,196,255,.15);overflow:hidden;margin:0 -14px}.prog i{display:block;height:100%;background:linear-gradient(90deg,#4aa3ef,#bfe0ff)}
+input{font:inherit;width:100%;padding:11px;border-radius:10px;border:1px solid var(--line);background:#06142b;color:var(--blanc)}
+.lbl{background:rgba(8,26,54,.88);color:var(--vert);border:0;box-shadow:none;font-size:11px;font-weight:600;padding:1px 5px}
+.lbl:before{display:none}
+.cis{background:#ff3b3b;color:#fff;border:0;font-weight:800;font-size:11px;padding:1px 6px;box-shadow:none;font-family:"Barlow Condensed",sans-serif;letter-spacing:1px}.cis:before{display:none}
+.res li{margin:3px 0;font-size:14px}
+.hide{display:none!important}
+body.playing header{padding:6px 14px}
+body.playing .brand{min-height:0}
+body.playing .t1{font-size:20px;letter-spacing:1px}
+body.playing .t2,body.playing header .tabs{display:none}
+body.playing header:before{width:120px;height:122px;top:-34px;right:-18px}
+body.playing #top{padding-top:6px}
+body.playing .q{font-size:21px}
+body.playing .meta{margin:2px 0 6px}
+.leaflet-container{font:inherit}
+.leaflet-control-attribution{background:rgba(8,26,54,.6)!important;color:#9fc3e8!important;font-size:9px!important;padding:0 4px!important}.leaflet-control-attribution a{color:#9fc3e8!important}
+.leaflet-bar a,.leaflet-bar a:hover{background:#0d2d57!important;color:#fff!important;border-color:rgba(124,196,255,.35)!important}.leaflet-bar{border:1px solid rgba(124,196,255,.35)!important}
+</style>
+</head>
+<body>
+<header>
+<div class="brand"><div><div class="t1">Secteur <b>STP</b></div><div class="t2">BMPM</div></div></div>
+<div class="tabs"><button id="tQuiz" class="on">Trouve la rue</button><button id="tLearn">Apprentissage</button><button id="tMuet">Plan à l'aveugle</button></div>
+</header>
+<div id="top" class="hide"></div>
+<div id="mapWrap"><div id="map"></div><button id="fondBtn">Fond : Plan IGN</button>
+
+<div id="home">
+  
+  <div id="lvBox"><h2>Niveau</h2>
+  <div class="grid" id="zones"></div></div>
+  <div id="learnInfo" class="hide"><h2>Apprentissage</h2><p style="margin:0;line-height:1.45;opacity:.9">Pas de score ni de limite. Tu commences par les grands axes.<br>3 rues trouvées d'affilée (à moins de 50 m) : niveau supérieur.<br>Une erreur : retour au niveau inférieur, et la rue ratée revient un peu plus tard.</p></div>
+  <div id="nbBox"><h2>Questions</h2>
+  <div class="grid" id="nbs" style="grid-template-columns:1fr 1fr 1fr">
+    <button class="chip on" data-n="20">20</button><button class="chip" data-n="50">50</button><button class="chip" data-n="100">100</button>
+  </div></div>
+  <button class="y big" id="bGo">Commencer</button>
+  <p style="font-size:12px;opacity:.6;margin-top:22px">Score : 100 points si tu touches la rue (moins de 15 m), 0 au-delà de 300 m. L'indice affiche le quartier et divise les points par deux. Données © OpenStreetMap.</p>
+</div>
+
+</div>
+<div id="bot" class="hide"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script src="https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.0.22/leaflet-maplibre-gl.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+let DATA,map,sat,fondUni=false,streetLayer,quartLayer,mode='quiz',zone='Tout le secteur',nb=20;
+const LAT0=43.2875,KX=111320*Math.cos(LAT0*Math.PI/180),KY=110540;
+const P=(la,lo)=>[(lo-5.41)*KX,(la-LAT0)*KY];
+function segD(p,a,b){const dx=b[0]-a[0],dy=b[1]-a[1],L=dx*dx+dy*dy;let t=L?((p[0]-a[0])*dx+(p[1]-a[1])*dy)/L:0;t=Math.max(0,Math.min(1,t));const x=a[0]+t*dx-p[0],y=a[1]+t*dy-p[1];return Math.hypot(x,y)}
+function distTo(s,ll){const p=P(ll.lat,ll.lng);let m=1e9;for(const l of s.pm)for(let i=1;i<l.length;i++)m=Math.min(m,segD(p,l[i-1],l[i]));return m}
+const norm=t=>t.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[’'`\-.,]/g,' ').replace(/\s+/g,' ').trim();
+const TYPES=['rue','boulevard','bd','avenue','av','chemin','place','impasse','traverse','cours','allee','square','montee','passage','rond point','quai','hameau','lotissement','residence','parc','plan'];
+function core(n){let s=norm(n);for(const t of TYPES.sort((a,b)=>b.length-a.length))if(s.startsWith(t+' ')){s=s.slice(t.length+1);break}return s.replace(/^(de la|de l|des|du|de|d|la|le|les|l) /,'')}
+function store(k,v){try{if(v===undefined)return JSON.parse(localStorage.getItem(k)||'null');localStorage.setItem(k,JSON.stringify(v))}catch(e){return null}}
+
+fetch('data.json').then(r=>r.json()).then(d=>{DATA=d;d.streets.forEach((s,i)=>{s.i=i;s.pm=s.g.map(l=>l.map(c=>P(c[0],c[1])))});init()});
+
+function init(){
+  map=L.map('map',{zoomControl:true,zoomSnap:0.25,zoomDelta:0.5,attributionControl:true,preferCanvas:true,minZoom:13,maxZoom:19});
+  sat=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,maxNativeZoom:19,attribution:'Esri · OSM'}).addTo(map);
+  const sec=window.SECL=L.polygon(DATA.sector,{color:'#7cc4ff',weight:3,opacity:.95,fill:false,interactive:false}).addTo(map);
+  map.fitBounds(sec.getBounds(),{padding:[10,10]});window.SECB=sec.getBounds();map.attributionControl.setPrefix(false);
+  map.setMaxBounds(sec.getBounds().pad(0.6));
+  DATA.ctx.forEach(l=>L.polyline(l,{color:'#9fb3c8',weight:3,opacity:.5,interactive:false}).addTo(map));
+  if(DATA.base){const g={};DATA.base.forEach(([w,c])=>{(g[w]=g[w]||[]).push(c)});window.BASEL=Object.entries(g).map(([w,cs])=>{const l=L.polyline(cs,{color:'#fff',weight:+w*K(),opacity:.9,interactive:false,lineCap:'round',lineJoin:'round'});l._w=+w;return l});window.BASE=L.layerGroup(BASEL).addTo(map)}
+  map.on('zoomend',reweight);
+  streetLayer=L.layerGroup().addTo(map);
+  if(DATA.cis){map.createPane('cisP').style.zIndex=450;const cp=L.polygon(DATA.cis,{pane:'cisP',color:'#ff2d2d',weight:2,fillColor:'#ff2d2d',fillOpacity:.45,interactive:false});
+    const cc=cp.getBounds().getCenter();
+    L.layerGroup([L.circle(cc,{pane:'cisP',radius:70,color:'#ff2d2d',weight:1.5,fillColor:'#ff2d2d',fillOpacity:.25,interactive:false}),cp]).addTo(map);
+    L.tooltip({permanent:true,direction:'top',offset:[0,-14],className:'cis'}).setLatLng(cc).setContent('CIS STP').addTo(map);}
+  quartLayer=L.layerGroup().addTo(map);
+  drawStreets();
+  const zs=['Tout le secteur',...LV.map(x=>x[0])];
+  $('zones').innerHTML=zs.map(z=>`<button class="chip${z===zone?' on':''}${z==='Tout le secteur'?' full':''}" data-z="${z}">${z}<small>${(LV.find(x=>x[0]===z)||[0,0,'Toutes les rues'])[2]} · ${pool(z).length} rues</small></button>`).join('');
+  pick('zones','z',v=>zone=v);pick('nbs','n',v=>nb=+v);
+  const tab=m=>{mode=m;$('tQuiz').classList.toggle('on',m==='quiz');$('tMuet').classList.toggle('on',m==='muet');$('tLearn').classList.toggle('on',m==='learn');$('nbBox').classList.toggle('hide',m!=='quiz');$('lvBox').classList.toggle('hide',m!=='quiz');$('learnInfo').classList.toggle('hide',m!=='learn');goHome()};
+  $('tLearn').onclick=()=>tab('learn');
+  $('tQuiz').onclick=()=>tab('quiz');$('tMuet').onclick=()=>tab('muet');
+  $('bGo').onclick=start;
+  $('fondBtn').onclick=()=>setFond(FONDS[(FONDS.indexOf(fond)+1)%FONDS.length]);
+  setFond('ign');
+}
+function goHome(){document.body.classList.remove('playing');$('home').classList.remove('hide');$('top').classList.add('hide');$('bot').classList.add('hide');map.off('click');quartLayer.clearLayers();if(marker){map.removeLayer(marker);marker=null}setTimeout(()=>map.invalidateSize(),50)}
+function quit(){return `<button class="sm" onclick="goHome()">Quitter</button>`}
+function shownBars(){document.body.classList.add('playing');$('top').classList.remove('hide');$('bot').classList.remove('hide');setTimeout(()=>map.invalidateSize(),50)}
+const FONDS=['ign','sat','uni'],FNAME={sat:'Satellite',ign:'Plan IGN',uni:'Plan uni'};let fond='sat',ign=null;
+function K(){const z=map?map.getZoom():15;return Math.max(.5,Math.min(2.6,Math.pow(2,(z-15)*.6)))}
+function reweight(){const k=K();(window.BASEL||[]).forEach(l=>l.setStyle({weight:l._w*k}));DATA.streets.forEach(s=>{if(s.lay)s.lay.setStyle({weight:(s.w||2.2)*k*(s._hl||1)})})}
+function OP(){return fond==='ign'?0:.9}
+function SC(){return fond==='ign'?'#1d4f91':'#fff'}
+function setFond(f){
+  fond=f;store('fond',f);
+  if(f==='sat')sat.addTo(map);else map.removeLayer(sat);
+  if(f==='ign'){if(!ign&&L.maplibreGL)ign=L.maplibreGL({style:'https://data.geopf.fr/annexes/ressources/vectorTiles/styles/PLAN.IGN/sans_toponymes.json',attribution:'© IGN',interactive:false});if(ign)ign.addTo(map)}else if(ign)map.removeLayer(ign);
+  if(window.BASE){f==='ign'?map.removeLayer(BASE):BASE.addTo(map)}
+  if(window.SECL)SECL.setStyle({color:f==='ign'?'#1565c0':'#7cc4ff'});
+  DATA.streets.forEach(s=>{if(s.lay&&!(typeof found!=='undefined'&&found&&found.has&&found.has(s.n)&&mode==='muet'))s.lay.setStyle({color:SC(),opacity:OP()})});
+  $('fondBtn').textContent='Fond : '+FNAME[f];
+}
+function pick(id,attr,cb){$(id).querySelectorAll('.chip').forEach(b=>b.onclick=()=>{$(id).querySelectorAll('.chip').forEach(x=>x.classList.remove('on'));b.classList.add('on');cb(b.dataset[attr])})}
+const LV=[['Facile',1,'Grands axes'],['Modéré',2,'Rues principales'],['Difficile',3,'Rues de quartier'],['Extrême',4,'Petites rues, impasses']];
+function pool(z){const l=LV.find(x=>x[0]===z);return DATA.streets.filter(s=>!l||s.d===l[1])}
+function drawStreets(set){
+  streetLayer.clearLayers();
+  DATA.streets.forEach(s=>{const inZ=!set||set.has(s.i);s.lay=L.polyline(s.g,{color:SC(),weight:(s.w||2.2)*K(),opacity:OP(),interactive:false,lineCap:'round',lineJoin:'round'}).addTo(streetLayer)});
+}
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a}
+
+/* ---------- Trouve la rue ---------- */
+let Q,qi,score,hint,marker,shown,results;
+function start(){
+  $('home').classList.add('hide');map.off('click');quartLayer.clearLayers();
+  const p=mode==='muet'?DATA.streets:pool(zone);
+  drawStreets(new Set(p.map(s=>s.i)));
+  if(marker){map.removeLayer(marker);marker=null}
+  shownBars();setTimeout(()=>{map.invalidateSize();map.fitBounds(L.featureGroup(p.map(s=>s.lay)).getBounds(),{padding:[10,10]})},150);
+  if(mode==='muet')return startMuet(p);
+  if(mode==='learn')return startLearn();
+  Q=shuffle(p.slice()).slice(0,Math.min(nb,p.length));qi=0;score=0;results=[];
+  map.on('click',e=>{if(shown)return;if(marker)marker.setLatLng(e.latlng);else marker=L.circleMarker(e.latlng,{radius:8,color:'#7cc4ff',fillColor:'#7cc4ff',fillOpacity:.9}).addTo(map);$('bVal').disabled=false});
+  ask();
+}
+function ask(){
+  if(qi>0)map.fitBounds(SECB,{padding:[10,10]});
+  shown=false;hint=false;quartLayer.clearLayers();if(marker){map.removeLayer(marker);marker=null}
+  const s=Q[qi];
+  $('top').innerHTML=`<div class="qrow"><div class="q">${s.n}</div>${quit()}</div><div class="meta"><span>Rue ${qi+1} / ${Q.length}</span><span>${score} pts</span></div><div class="prog"><i style="width:${qi/Q.length*100}%"></i></div>`;
+  $('bot').innerHTML=`<div class="row"><button class="y" id="bVal" disabled>Valider</button><button class="o" id="bHint">Indice</button></div><div class="fb">Touche la carte à l'endroit de la rue.</div>`;
+  $('bHint').onclick=()=>{hint=true;$('bHint').disabled=true;showQuartier(s.q)};
+  $('bVal').onclick=validate;
+}
+function showQuartier(q){
+  const Qd=DATA.quartiers.find(x=>x.n===q);if(!Qd)return;
+  const pl=L.polygon(Qd.p,{color:'#ff3b3b',weight:3,dashArray:'8 7',fillColor:'#ff3b3b',fillOpacity:.06,interactive:false}).addTo(quartLayer);
+  L.tooltip({permanent:true,direction:'center',className:'lbl'}).setLatLng(pl.getBounds().getCenter()).setContent(q).addTo(quartLayer);
+  map.fitBounds(pl.getBounds(),{padding:[60,60],maxZoom:16});
+}
+function validate(){
+  if(!marker)return;shown=true;const s=Q[qi],d=distTo(s,marker.getLatLng());
+  let pts=d<=15?100:Math.max(0,Math.round(100*(1-(d-15)/285)));if(hint)pts=Math.round(pts/2);score+=pts;results.push({n:s.n,pts,d});
+  const hl=L.polyline(s.g,{color:'#e5484d',weight:7}).addTo(quartLayer);
+  map.fitBounds(hl.getBounds().extend(marker.getLatLng()),{padding:[90,90],maxZoom:17});
+  const msg=d<=15?'En plein dans la rue !':d<=50?'Tout près.':d<=120?'Dans le coin.':d<=300?'Pas loin, mais pas dedans.':'Raté.';
+  $('bot').innerHTML=`<div class="fb" style="margin:0 0 8px"><b style="color:${pts>=70?'var(--vert)':pts>=30?'var(--jaune)':'var(--rouge)'}">+${pts}</b> · ${msg} (${Math.round(d)} m) · ${s.q}</div><div class="row"><button class="y" id="bNext">${qi+1<Q.length?'Question suivante':'Voir le résultat'}</button></div>`;
+  $('bNext').onclick=()=>{qi++;qi<Q.length?ask():end()};
+}
+function end(){
+  quartLayer.clearLayers();if(marker){map.removeLayer(marker);marker=null}
+  const max=Q.length*100,pct=Math.round(score/max*100),miss=results.filter(r=>r.pts<50);
+  const best=store('best_'+zone+'_'+Q.length)||0;if(score>best)store('best_'+zone+'_'+Q.length,score);
+  $('top').innerHTML=`<div class="qrow"><div class="q">Résultat : ${score} / ${max} (${pct} %)</div>${quit()}</div><div class="meta" style="margin-top:4px"><span>${zone} · ${Q.length} questions</span><span>Record : ${Math.max(best,score)}</span></div>`+
+   (miss.length?`<div class="fb">À revoir :</div><ul class="res" style="max-height:22vh;overflow:auto">${miss.map(r=>`<li>${r.n} — ${Math.round(r.d)} m</li>`).join('')}</ul>`:'<div class="fb">Aucune rue ratée.</div>');
+  $('bot').innerHTML=`<div class="row">${miss.length?'<button id="bMiss">Refaire les ratées</button>':''}<button class="y" id="bAgain">Rejouer</button></div>`;
+  if(miss.length)$('bMiss').onclick=()=>{const names=new Set(miss.map(r=>r.n));Q=shuffle(Q.filter(s=>names.has(s.n)));qi=0;score=0;results=[];ask()};
+  $('bAgain').onclick=start;
+}
+
+
+/* ---------- Apprentissage ---------- */
+let LL,LS,LH,LQ,LN,lcur,lshown,lhint,lstats;
+const LNAMES=['Facile','Modéré','Difficile','Extrême'];
+function startLearn(){
+  LL=1;LS=0;LH=[];LQ=[];LN=0;lstats={ok:0,ko:0,best:1};
+  drawStreets();
+  map.on('click',e=>{if(lshown)return;if(marker)marker.setLatLng(e.latlng);else marker=L.circleMarker(e.latlng,{radius:8,color:'#7cc4ff',fillColor:'#7cc4ff',fillOpacity:.9}).addTo(map);$('bVal').disabled=false});
+  learnNext();
+}
+function learnPick(){
+  LN++;
+  const due=LQ.findIndex(x=>x.at<=LN);
+  if(due>=0)return LQ.splice(due,1)[0].s;
+  const p=DATA.streets.filter(s=>s.d===LL&&!LH.includes(s.n));
+  const s=p[Math.random()*p.length|0]||DATA.streets.filter(s=>s.d===LL)[0];
+  LH.push(s.n);if(LH.length>40)LH.shift();return s;
+}
+function learnGauge(){
+  return `<span style="display:inline-flex;gap:4px;vertical-align:middle">${[1,2,3,4].map(i=>`<i style="width:22px;height:6px;border-radius:3px;background:${i<=LL?'var(--ciel)':'rgba(124,196,255,.2)'}"></i>`).join('')}</span>`;
+}
+function learnNext(){
+  lshown=false;lhint=false;quartLayer.clearLayers();if(marker){map.removeLayer(marker);marker=null}
+  if(LN>0)map.fitBounds(SECB,{padding:[10,10]});
+  lcur=learnPick();
+  $('top').innerHTML=`<div class="qrow"><div class="q">${lcur.n}</div>${quit()}</div><div class="meta"><span>${learnGauge()} ${LNAMES[LL-1]}</span><span>Série ${LS}/3 · ✓${lstats.ok} ✗${lstats.ko}</span></div><div class="prog"><i style="width:${LS/3*100}%"></i></div>`;
+  $('bot').innerHTML=`<div class="row"><button class="y" id="bVal" disabled>Valider</button><button class="o" id="bHint">Indice</button></div><div class="fb">Touche la carte à l'endroit de la rue.</div>`;
+  $('bHint').onclick=()=>{lhint=true;$('bHint').disabled=true;showQuartier(lcur.q)};
+  $('bVal').onclick=learnCheck;
+  if(!$('top').offsetParent)shownBars();
+}
+function learnCheck(){
+  if(!marker)return;lshown=true;const s=lcur,d=distTo(s,marker.getLatLng()),ok=d<=50;
+  let msg;
+  if(ok){lstats.ok++;if(lhint){msg='Trouvée, avec indice : la série ne progresse pas.'}else{LS++;msg='Trouvée !';if(LS>=3){if(LL<4){LL++;msg=`Trouvée ! Niveau supérieur : <b>${LNAMES[LL-1]}</b>`}else msg='Trouvée ! Tu es au niveau maximum.';LS=0}}}
+  else{lstats.ko++;LS=0;LQ.push({s,at:LN+4});const old=LL;if(LL>1)LL--;msg=`Ratée (${Math.round(d)} m). `+(LL<old?`Retour au niveau <b>${LNAMES[LL-1]}</b>.`:'')+' Elle reviendra plus tard.'}
+  lstats.best=Math.max(lstats.best,LL);
+  const hl=L.polyline(s.g,{color:ok?'#3ddc97':'#ff4d4f',weight:7}).addTo(quartLayer);
+  map.fitBounds(hl.getBounds().extend(marker.getLatLng()),{padding:[80,80],maxZoom:17});
+  $('bot').innerHTML=`<div class="fb" style="margin:0 0 8px"><b style="color:${ok?'var(--vert)':'var(--rouge)'}">${ok?'✓':'✗'}</b> ${msg} · ${s.q}</div><div class="row"><button class="y" id="bNext">Rue suivante</button></div>`;
+  $('bNext').onclick=learnNext;
+}
+
+/* ---------- Plan muet ---------- */
+let M,found,sel,labels;
+function startMuet(p){
+  M=p;found=new Set(store('found')||[]);labels=L.layerGroup().addTo(quartLayer);sel=null;
+  M.forEach(s=>{if(found.has(s.n))markFound(s)});
+  updMuet();
+  $('bot').innerHTML=`<div class="fb" id="mMsg" style="opacity:.8">Touche une rue blanche pour la nommer.</div>
+   <div id="mIn" class="hide"><div class="row"><input id="mName" placeholder="Nom de la rue" autocomplete="off" autocorrect="off" spellcheck="false"></div>
+   <div class="row"><button id="mShow">Révéler</button><button class="y" id="mOk">Valider</button></div></div>`;
+  $('mOk').onclick=checkMuet;$('mName').onkeydown=e=>{if(e.key==='Enter')checkMuet()};
+  $('mShow').onclick=()=>{if(!sel)return;$('mMsg').innerHTML=`C'était <b style="color:var(--jaune)">${sel.n}</b> (${sel.q}).`;};
+  map.on('click',e=>{
+    const mpp=40075016*Math.cos(LAT0*Math.PI/180)/Math.pow(2,map.getZoom()+8);
+    const tol=Math.max(20,22*mpp);let best=null,bd=1e9;
+    for(const s of M){const d=distTo(s,e.latlng);if(d<bd){bd=d;best=s}}
+    if(!best||bd>tol)return;
+    if(sel&&!found.has(sel.n))sel.lay.setStyle({color:SC(),opacity:OP()});
+    sel=best;
+    if(found.has(sel.n)){$('mMsg').innerHTML=`Déjà trouvée : <b style="color:var(--vert)">${sel.n}</b>`;$('mIn').classList.add('hide');return}
+    sel.lay.setStyle({color:fond==='ign'?'#e8590c':'#7cc4ff',opacity:1});sel.lay.bringToFront();
+    $('mMsg').textContent='Quelle est cette rue ?';$('mIn').classList.remove('hide');$('mName').value='';$('mName').focus();
+  });
+  const t=$('top');t.querySelector('#mReset')&&0;
+}
+function updMuet(){
+  const n=M.filter(s=>found.has(s.n)).length,pct=Math.round(n/M.length*100);
+  $('top').innerHTML=`<div class="qrow"><div class="q">${n} / ${M.length} rues · ${pct} %</div>${quit()}</div><div class="meta"><span>Plan à l'aveugle · tout le secteur</span><button class="sm" id="mReset" style="padding:3px 10px;font-size:12px">Remettre à zéro</button></div><div class="prog"><i style="width:${pct}%"></i></div>`;
+  $('mReset').onclick=()=>{if(!confirmReset())return;found=new Set();store('found',[]);labels.clearLayers();M.forEach(s=>s.lay.setStyle({color:SC(),opacity:OP()}));updMuet()};
+}
+let resetArm=0;function confirmReset(){if(Date.now()-resetArm<3000)return true;resetArm=Date.now();$('mReset').textContent='Toucher encore pour confirmer';return false}
+function markFound(s){
+  s.lay.setStyle({color:fond==='ign'?'#0a8f5a':'#3ecf8e',opacity:.95});
+  const l=s.g.reduce((a,b)=>b.length>a.length?b:a);const c=l[Math.floor(l.length/2)];
+  const tt=L.tooltip({permanent:true,direction:'center',className:'lbl'}).setLatLng(c).setContent(s.n);
+  tt._s=s;labels.addLayer(tt);toggleLabels();
+}
+function toggleLabels(){if(!labels)return;const z=map.getZoom()>=16;labels.eachLayer(t=>{const el=t.getElement();if(el)el.style.display=z?'':'none'})}
+function checkMuet(){
+  if(!sel)return;const v=$('mName').value;if(!v.trim())return;
+  const amb=DATA.streets.filter(x=>core(x.n)===core(sel.n)).length>1;
+  const full=norm(v)===norm(sel.n), short=core(v)&&core(v)===core(sel.n);
+  if(!full&&short&&amb){$('mMsg').innerHTML=`<b style="color:var(--bleu)">Précise le type</b> (rue, chemin, hameau…) : plusieurs voies portent ce nom.`;return}
+  const ok=full||short;
+  if(ok){found.add(sel.n);store('found',[...found]);markFound(sel);$('mMsg').innerHTML=`<b style="color:var(--vert)">Juste !</b> ${sel.n}`;$('mIn').classList.add('hide');sel=null;updMuet()}
+  else{$('mMsg').innerHTML=`<b style="color:var(--rouge)">Non.</b> Réessaie ou révèle.`;}
+}
+document.addEventListener('DOMContentLoaded',()=>{});
+setTimeout(()=>map&&map.on('zoomend',toggleLabels),500);
+</script>
+</body>
+</html>
