@@ -33,7 +33,8 @@ button.o{background:rgba(74,163,239,.12);border:2px solid var(--ciel);color:#fff
 button.sm{padding:6px 12px;font-size:14px;border:1px solid var(--line);background:rgba(4,14,32,.35)}
 button:disabled{opacity:.45}
 #top{background:linear-gradient(180deg,#123a6b,#0d2d57);padding:10px 14px 0;flex:none;border-top:1px solid var(--line)}
-#bot{background:var(--nuit);padding:12px 14px calc(62px + env(safe-area-inset-bottom));flex:none;border-top:1px solid var(--line)}
+#bot{position:absolute;left:10px;right:10px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:1000;background:rgba(8,26,54,.9);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);padding:10px 12px;border-radius:16px;border:1px solid var(--line);box-shadow:0 6px 20px rgba(0,0,0,.45)}
+#bot .fb{font-size:14px}
 #mapWrap{position:relative;flex:1;min-height:0}
 #map{position:absolute;inset:0;background:#0a1f3f}
 #fondBtn{position:absolute;z-index:900;top:10px;right:10px;padding:7px 12px;font-size:13px;background:rgba(8,26,54,.85);border:1px solid var(--line)}
@@ -117,7 +118,7 @@ function init(){
   map=L.map('map',{zoomControl:true,zoomSnap:0.25,zoomDelta:0.5,attributionControl:true,preferCanvas:true,minZoom:13,maxZoom:19});
   sat=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,maxNativeZoom:19,attribution:'Esri · OSM'}).addTo(map);
   const sec=window.SECL=L.polygon(DATA.sector,{color:'#7cc4ff',weight:3,opacity:.95,fill:false,interactive:false}).addTo(map);
-  map.fitBounds(sec.getBounds(),{padding:[10,10]});window.SECB=sec.getBounds();map.attributionControl.setPrefix(false);
+  map.fitBounds(sec.getBounds(),{padding:[10,10]});window.SECB=sec.getBounds();map.attributionControl.setPrefix(false);map.attributionControl.setPosition('topleft');
   map.setMaxBounds(sec.getBounds().pad(0.6));
   DATA.ctx.forEach(l=>L.polyline(l,{color:'#9fb3c8',weight:3,opacity:.5,interactive:false}).addTo(map));
   if(DATA.base){const g={};DATA.base.forEach(([w,c])=>{(g[w]=g[w]||[]).push(c)});window.BASEL=Object.entries(g).map(([w,cs])=>{const l=L.polyline(cs,{color:'#fff',weight:+w*K(),opacity:.9,interactive:false,lineCap:'round',lineJoin:'round'});l._w=+w;return l});window.BASE=L.layerGroup(BASEL).addTo(map)}
@@ -143,6 +144,7 @@ function goHome(){document.body.classList.remove('playing');$('home').classList.
 function quit(){return `<button class="sm" onclick="goHome()">Quitter</button>`}
 function shownBars(){document.body.classList.add('playing');$('top').classList.remove('hide');$('bot').classList.remove('hide');setTimeout(()=>map.invalidateSize(),50)}
 const FONDS=['ign','sat','uni'],FNAME={sat:'Satellite',ign:'Plan IGN',uni:'Plan uni'};let fond='sat',ign=null;
+function PAD(p){const b=$('bot');const bh=(b&&!b.classList.contains('hide'))?b.offsetHeight+24:10;return {paddingTopLeft:[p,p],paddingBottomRight:[p,Math.max(p,bh)]}}
 function K(){const z=map?map.getZoom():15;return Math.max(.5,Math.min(2.6,Math.pow(2,(z-15)*.6)))}
 function reweight(){const k=K();(window.BASEL||[]).forEach(l=>l.setStyle({weight:l._w*k}));DATA.streets.forEach(s=>{if(s.lay)s.lay.setStyle({weight:(s.w||2.2)*k*(s._hl||1)})})}
 function OP(){return fond==='ign'?0:.9}
@@ -172,7 +174,7 @@ function start(){
   const p=mode==='muet'?DATA.streets:pool(zone);
   drawStreets(new Set(p.map(s=>s.i)));
   if(marker){map.removeLayer(marker);marker=null}
-  shownBars();setTimeout(()=>{map.invalidateSize();map.fitBounds(L.featureGroup(p.map(s=>s.lay)).getBounds(),{padding:[10,10]})},150);
+  shownBars();setTimeout(()=>{map.invalidateSize();map.fitBounds(L.featureGroup(p.map(s=>s.lay)).getBounds(),PAD(10))},150);
   if(mode==='muet')return startMuet(p);
   if(mode==='learn')return startLearn();
   Q=shuffle(p.slice()).slice(0,Math.min(nb,p.length));qi=0;score=0;results=[];
@@ -180,7 +182,7 @@ function start(){
   ask();
 }
 function ask(){
-  if(qi>0)map.fitBounds(SECB,{padding:[10,10]});
+  if(qi>0)map.fitBounds(SECB,PAD(10));
   shown=false;hint=false;quartLayer.clearLayers();if(marker){map.removeLayer(marker);marker=null}
   const s=Q[qi];
   $('top').innerHTML=`<div class="qrow"><div class="q">${s.n}</div>${quit()}</div><div class="meta"><span>Rue ${qi+1} / ${Q.length}</span><span>${score} pts</span></div><div class="prog"><i style="width:${qi/Q.length*100}%"></i></div>`;
@@ -192,13 +194,13 @@ function showQuartier(q){
   const Qd=DATA.quartiers.find(x=>x.n===q);if(!Qd)return;
   const pl=L.polygon(Qd.p,{color:'#ff3b3b',weight:3,dashArray:'8 7',fillColor:'#ff3b3b',fillOpacity:.06,interactive:false}).addTo(quartLayer);
   L.tooltip({permanent:true,direction:'center',className:'lbl'}).setLatLng(pl.getBounds().getCenter()).setContent(q).addTo(quartLayer);
-  map.fitBounds(pl.getBounds(),{padding:[60,60],maxZoom:16});
+  map.fitBounds(pl.getBounds(),{...PAD(40),maxZoom:16});
 }
 function validate(){
   if(!marker)return;shown=true;const s=Q[qi],d=distTo(s,marker.getLatLng());
   let pts=d<=15?100:Math.max(0,Math.round(100*(1-(d-15)/285)));if(hint)pts=Math.round(pts/2);score+=pts;results.push({n:s.n,pts,d});
   const hl=L.polyline(s.g,{color:'#e5484d',weight:7}).addTo(quartLayer);
-  map.fitBounds(hl.getBounds().extend(marker.getLatLng()),{padding:[90,90],maxZoom:17});
+  map.fitBounds(hl.getBounds().extend(marker.getLatLng()),{...PAD(60),maxZoom:17});
   const msg=d<=15?'En plein dans la rue !':d<=50?'Tout près.':d<=120?'Dans le coin.':d<=300?'Pas loin, mais pas dedans.':'Raté.';
   $('bot').innerHTML=`<div class="fb" style="margin:0 0 8px"><b style="color:${pts>=70?'var(--vert)':pts>=30?'var(--jaune)':'var(--rouge)'}">+${pts}</b> · ${msg} (${Math.round(d)} m) · ${s.q}</div><div class="row"><button class="y" id="bNext">${qi+1<Q.length?'Question suivante':'Voir le résultat'}</button></div>`;
   $('bNext').onclick=()=>{qi++;qi<Q.length?ask():end()};
@@ -237,7 +239,7 @@ function learnGauge(){
 }
 function learnNext(){
   lshown=false;lhint=false;quartLayer.clearLayers();if(marker){map.removeLayer(marker);marker=null}
-  if(LN>0)map.fitBounds(SECB,{padding:[10,10]});
+  if(LN>0)map.fitBounds(SECB,PAD(10));
   lcur=learnPick();
   $('top').innerHTML=`<div class="qrow"><div class="q">${lcur.n}</div>${quit()}</div><div class="meta"><span>${learnGauge()} ${LNAMES[LL-1]}</span><span>Série ${LS}/3 · ✓${lstats.ok} ✗${lstats.ko}</span></div><div class="prog"><i style="width:${LS/3*100}%"></i></div>`;
   $('bot').innerHTML=`<div class="row"><button class="y" id="bVal" disabled>Valider</button><button class="o" id="bHint">Indice</button></div><div class="fb">Touche la carte à l'endroit de la rue.</div>`;
@@ -252,7 +254,7 @@ function learnCheck(){
   else{lstats.ko++;LS=0;LQ.push({s,at:LN+4});const old=LL;if(LL>1)LL--;msg=`Ratée (${Math.round(d)} m). `+(LL<old?`Retour au niveau <b>${LNAMES[LL-1]}</b>.`:'')+' Elle reviendra plus tard.'}
   lstats.best=Math.max(lstats.best,LL);
   const hl=L.polyline(s.g,{color:ok?'#3ddc97':'#ff4d4f',weight:7}).addTo(quartLayer);
-  map.fitBounds(hl.getBounds().extend(marker.getLatLng()),{padding:[80,80],maxZoom:17});
+  map.fitBounds(hl.getBounds().extend(marker.getLatLng()),{...PAD(60),maxZoom:17});
   $('bot').innerHTML=`<div class="fb" style="margin:0 0 8px"><b style="color:${ok?'var(--vert)':'var(--rouge)'}">${ok?'✓':'✗'}</b> ${msg} · ${s.q}</div><div class="row"><button class="y" id="bNext">Rue suivante</button></div>`;
   $('bNext').onclick=learnNext;
 }
