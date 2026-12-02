@@ -90,7 +90,7 @@ body.playing .meta{margin:2px 0 6px}
     <button class="chip on" data-n="20">20</button><button class="chip" data-n="50">50</button><button class="chip" data-n="100">100</button>
   </div></div>
   <button class="y big" id="bGo">Commencer</button>
-  <p style="font-size:12px;opacity:.6;margin-top:22px">Score : 100 points si tu touches la rue (moins de 15 m), 0 au-delà de 300 m. L'indice affiche le quartier et divise les points par deux. Données © OpenStreetMap.</p>
+  <p style="font-size:12px;opacity:.6;margin-top:22px">Une rue est trouvée si tu touches à moins de 50 m. L'indice affiche le quartier. Données © OpenStreetMap, IGN.</p>
 </div>
 
 </div>
@@ -185,7 +185,7 @@ function ask(){
   if(qi>0)map.fitBounds(SECB,PAD(10));
   shown=false;hint=false;quartLayer.clearLayers();if(marker){map.removeLayer(marker);marker=null}
   const s=Q[qi];
-  $('top').innerHTML=`<div class="qrow"><div class="q">${s.n}</div>${quit()}</div><div class="meta"><span>Rue ${qi+1} / ${Q.length}</span><span>${score} pts</span></div><div class="prog"><i style="width:${qi/Q.length*100}%"></i></div>`;
+  $('top').innerHTML=`<div class="qrow"><div class="q">${s.n}</div>${quit()}</div><div class="meta"><span>Rue ${qi+1} / ${Q.length}</span><span>✓ ${score}</span></div><div class="prog"><i style="width:${qi/Q.length*100}%"></i></div>`;
   $('bot').innerHTML=`<div class="row"><button class="y" id="bVal" disabled>Valider</button><button class="o" id="bHint">Indice</button></div><div class="fb">Touche la carte à l'endroit de la rue.</div>`;
   $('bHint').onclick=()=>{hint=true;$('bHint').disabled=true;showQuartier(s.q)};
   $('bVal').onclick=validate;
@@ -198,18 +198,17 @@ function showQuartier(q){
 }
 function validate(){
   if(!marker)return;shown=true;const s=Q[qi],d=distTo(s,marker.getLatLng());
-  let pts=d<=15?100:Math.max(0,Math.round(100*(1-(d-15)/285)));if(hint)pts=Math.round(pts/2);score+=pts;results.push({n:s.n,pts,d});
+  const okk=d<=50;if(okk)score++;results.push({n:s.n,ok:okk,d});
   const hl=L.polyline(s.g,{color:'#e5484d',weight:7}).addTo(quartLayer);
   map.fitBounds(hl.getBounds().extend(marker.getLatLng()),{...PAD(60),maxZoom:17});
   const msg=d<=15?'En plein dans la rue !':d<=50?'Tout près.':d<=120?'Dans le coin.':d<=300?'Pas loin, mais pas dedans.':'Raté.';
-  $('bot').innerHTML=`<div class="fb" style="margin:0 0 8px"><b style="color:${pts>=70?'var(--vert)':pts>=30?'var(--jaune)':'var(--rouge)'}">+${pts}</b> · ${msg} (${Math.round(d)} m) · ${s.q}</div><div class="row"><button class="y" id="bNext">${qi+1<Q.length?'Question suivante':'Voir le résultat'}</button></div>`;
+  $('bot').innerHTML=`<div class="fb" style="margin:0 0 8px"><b style="color:${okk?'var(--vert)':'var(--rouge)'}">${okk?'✓':'✗'}</b> ${msg} (${Math.round(d)} m) · ${s.q}</div><div class="row"><button class="y" id="bNext">${qi+1<Q.length?'Question suivante':'Voir le résultat'}</button></div>`;
   $('bNext').onclick=()=>{qi++;qi<Q.length?ask():end()};
 }
 function end(){
   quartLayer.clearLayers();if(marker){map.removeLayer(marker);marker=null}
-  const max=Q.length*100,pct=Math.round(score/max*100),miss=results.filter(r=>r.pts<50);
-  const best=store('best_'+zone+'_'+Q.length)||0;if(score>best)store('best_'+zone+'_'+Q.length,score);
-  $('top').innerHTML=`<div class="qrow"><div class="q">Résultat : ${score} / ${max} (${pct} %)</div>${quit()}</div><div class="meta" style="margin-top:4px"><span>${zone} · ${Q.length} questions</span><span>Record : ${Math.max(best,score)}</span></div>`+
+  const pct=Math.round(score/Q.length*100),miss=results.filter(r=>!r.ok);
+  $('top').innerHTML=`<div class="qrow"><div class="q">Trouvées : ${score} / ${Q.length} (${pct} %)</div>${quit()}</div><div class="meta" style="margin-top:4px"><span>${zone} · ${Q.length} questions</span></div>`+
    (miss.length?`<div class="fb">À revoir :</div><ul class="res" style="max-height:22vh;overflow:auto">${miss.map(r=>`<li>${r.n} — ${Math.round(r.d)} m</li>`).join('')}</ul>`:'<div class="fb">Aucune rue ratée.</div>');
   $('bot').innerHTML=`<div class="row">${miss.length?'<button id="bMiss">Refaire les ratées</button>':''}<button class="y" id="bAgain">Rejouer</button></div>`;
   if(miss.length)$('bMiss').onclick=()=>{const names=new Set(miss.map(r=>r.n));Q=shuffle(Q.filter(s=>names.has(s.n)));qi=0;score=0;results=[];ask()};
