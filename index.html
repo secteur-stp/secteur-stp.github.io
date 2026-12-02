@@ -126,7 +126,7 @@ function init(){
   streetLayer=L.layerGroup().addTo(map);
   if(DATA.cis){map.createPane('cisP').style.zIndex=450;const cp=L.polygon(DATA.cis,{pane:'cisP',color:'#ff2d2d',weight:2,fillColor:'#ff2d2d',fillOpacity:.45,interactive:false});
     const cc=cp.getBounds().getCenter();
-    L.layerGroup([L.circle(cc,{pane:'cisP',radius:70,color:'#ff2d2d',weight:1.5,fillColor:'#ff2d2d',fillOpacity:.25,interactive:false}),cp]).addTo(map);
+    cp.addTo(map);
     L.tooltip({permanent:true,direction:'top',offset:[0,-14],className:'cis'}).setLatLng(cc).setContent('CIS STP').addTo(map);}
   quartLayer=L.layerGroup().addTo(map);
   drawStreets();
@@ -192,7 +192,7 @@ function ask(){
 }
 function showQuartier(q){
   const Qd=DATA.quartiers.find(x=>x.n===q);if(!Qd)return;
-  const pl=L.polygon(Qd.p,{color:'#ff3b3b',weight:3,dashArray:'8 7',fillColor:'#ff3b3b',fillOpacity:.06,interactive:false}).addTo(quartLayer);
+  const pl=L.polygon(Qd.p,{color:'#16a34a',weight:3,dashArray:'8 7',fillColor:'#16a34a',fillOpacity:.06,interactive:false}).addTo(quartLayer);
   L.tooltip({permanent:true,direction:'center',className:'lbl'}).setLatLng(pl.getBounds().getCenter()).setContent(q).addTo(quartLayer);
   map.fitBounds(pl.getBounds(),{...PAD(40),maxZoom:16});
 }
