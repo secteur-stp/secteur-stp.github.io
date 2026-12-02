@@ -58,6 +58,18 @@ input{font:inherit;width:100%;padding:11px;border-radius:10px;border:1px solid v
 .lbl:before{display:none}
 .cis{background:#ff3b3b;color:#fff;border:0;font-weight:800;font-size:11px;padding:1px 6px;box-shadow:none;font-family:"Barlow Condensed",sans-serif;letter-spacing:1px}.cis:before{display:none}
 .res li{margin:3px 0;font-size:14px}
+
+#pop{position:fixed;left:50%;top:50%;z-index:3000;width:132px;height:132px;margin:-66px 0 0 -66px;pointer-events:none;opacity:0}
+#pop.show{animation:popIn 1.1s cubic-bezier(.2,1.4,.4,1) forwards}
+#pop svg{width:100%;height:100%;filter:drop-shadow(0 8px 24px rgba(0,0,0,.5))}
+#pop .ring{stroke-dasharray:340;stroke-dashoffset:340}
+#pop .mark{stroke-dasharray:120;stroke-dashoffset:120}
+#pop.show .ring{animation:draw .45s ease-out forwards}
+#pop.show .mark{animation:draw .35s .3s ease-out forwards}
+#pop.ko.show{animation:popIn 1.1s cubic-bezier(.2,1.4,.4,1) forwards,shake .35s .35s}
+@keyframes draw{to{stroke-dashoffset:0}}
+@keyframes popIn{0%{opacity:0;transform:scale(.4)}18%{opacity:1;transform:scale(1.08)}30%{transform:scale(1)}78%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(.9)}}
+@keyframes shake{0%,100%{translate:0}25%{translate:-10px}50%{translate:10px}75%{translate:-6px}}
 .hide{display:none!important}
 body.playing header{padding:6px 14px}
 body.playing .brand{min-height:0}
@@ -158,6 +170,14 @@ function setFond(f){
   DATA.streets.forEach(s=>{if(s.lay&&!(typeof found!=='undefined'&&found&&found.has&&found.has(s.n)&&mode==='muet'))s.lay.setStyle({color:SC(),opacity:OP()})});
   $('fondBtn').textContent='Fond : '+FNAME[f];
 }
+function popResult(ok){
+  const p=$('pop');const c=ok?'#22c55e':'#ef4444';
+  p.innerHTML=`<svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="54" fill="rgba(8,26,54,.88)"/><circle class="ring" cx="60" cy="60" r="54" fill="none" stroke="${c}" stroke-width="7" stroke-linecap="round" transform="rotate(-90 60 60)"/>`+
+   (ok?`<path class="mark" d="M36 62 L53 78 L85 44" fill="none" stroke="${c}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>`
+      :`<path class="mark" d="M42 42 L78 78 M78 42 L42 78" fill="none" stroke="${c}" stroke-width="10" stroke-linecap="round"/>`)+`</svg>`;
+  p.className='';void p.offsetWidth;p.className='show '+(ok?'ok':'ko');
+  try{navigator.vibrate&&navigator.vibrate(ok?30:[40,60,40])}catch(e){}
+}
 function pick(id,attr,cb){$(id).querySelectorAll('.chip').forEach(b=>b.onclick=()=>{$(id).querySelectorAll('.chip').forEach(x=>x.classList.remove('on'));b.classList.add('on');cb(b.dataset[attr])})}
 const LV=[['Facile',1,'Grands axes'],['Modéré',2,'Rues principales'],['Difficile',3,'Rues de quartier'],['Extrême',4,'Petites rues, impasses']];
 function pool(z){const l=LV.find(x=>x[0]===z);return DATA.streets.filter(s=>!l||s.d===l[1])}
@@ -198,7 +218,7 @@ function showQuartier(q){
 }
 function validate(){
   if(!marker)return;shown=true;const s=Q[qi],d=distTo(s,marker.getLatLng());
-  const okk=d<=50;if(okk)score++;results.push({n:s.n,ok:okk,d});
+  const okk=d<=50;if(okk)score++;results.push({n:s.n,ok:okk,d});popResult(okk);
   const hl=L.polyline(s.g,{color:'#e5484d',weight:7}).addTo(quartLayer);
   map.fitBounds(hl.getBounds().extend(marker.getLatLng()),{...PAD(60),maxZoom:17});
   const msg=d<=15?'En plein dans la rue !':d<=50?'Tout près.':d<=120?'Dans le coin.':d<=300?'Pas loin, mais pas dedans.':'Raté.';
@@ -248,6 +268,7 @@ function learnNext(){
 }
 function learnCheck(){
   if(!marker)return;lshown=true;const s=lcur,d=distTo(s,marker.getLatLng()),ok=d<=50;
+  popResult(ok);
   let msg;
   if(ok){lstats.ok++;if(lhint){msg='Trouvée, avec indice : la série ne progresse pas.'}else{LS++;msg='Trouvée !';if(LS>=3){if(LL<4){LL++;msg=`Trouvée ! Niveau supérieur : <b>${LNAMES[LL-1]}</b>`}else msg='Trouvée ! Tu es au niveau maximum.';LS=0}}}
   else{lstats.ko++;LS=0;LQ.push({s,at:LN+4});const old=LL;if(LL>1)LL--;msg=`Ratée (${Math.round(d)} m). `+(LL<old?`Retour au niveau <b>${LNAMES[LL-1]}</b>.`:'')+' Elle reviendra plus tard.'}
@@ -301,11 +322,13 @@ function checkMuet(){
   const full=norm(v)===norm(sel.n), short=core(v)&&core(v)===core(sel.n);
   if(!full&&short&&amb){$('mMsg').innerHTML=`<b style="color:var(--bleu)">Précise le type</b> (rue, chemin, hameau…) : plusieurs voies portent ce nom.`;return}
   const ok=full||short;
+  popResult(ok);
   if(ok){found.add(sel.n);store('found',[...found]);markFound(sel);$('mMsg').innerHTML=`<b style="color:var(--vert)">Juste !</b> ${sel.n}`;$('mIn').classList.add('hide');sel=null;updMuet()}
   else{$('mMsg').innerHTML=`<b style="color:var(--rouge)">Non.</b> Réessaie ou révèle.`;}
 }
 document.addEventListener('DOMContentLoaded',()=>{});
 setTimeout(()=>map&&map.on('zoomend',toggleLabels),500);
 </script>
+<div id="pop"></div>
 </body>
 </html>
