@@ -207,7 +207,7 @@ function popResult(ok){
 }
 function pick(id,attr,cb){$(id).querySelectorAll('.chip').forEach(b=>b.onclick=()=>{$(id).querySelectorAll('.chip').forEach(x=>x.classList.remove('on'));b.classList.add('on');cb(b.dataset[attr])})}
 const LV=[['Facile',1,'Grands axes'],['Difficile',3,'Rues de quartier'],['Extrême',4,'Petites rues, impasses']];
-function pool(z,l){z=z===undefined?zone:z;l=l===undefined?lvl:l;const v=LV.find(x=>x[0]===l);return DATA.streets.filter(s=>(z==='Tout le secteur'||s.q===z)&&(!v||s.d===v[1]))}
+function pool(z,l){z=z===undefined?zone:z;l=l===undefined?lvl:l;const v=LV.find(x=>x[0]===l);return DATA.streets.filter(s=>(z==='Tout le secteur'||s.q===z)&&(v?s.d===v[1]:s.d!==4))}
 function zoneLabel(){return (zone==='Tout le secteur'?'Tout le secteur':zone)+(lvl==='Toutes'?'':' · '+lvl)}
 function drawStreets(set){
   streetLayer.clearLayers();
