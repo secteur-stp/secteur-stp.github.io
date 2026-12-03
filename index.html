@@ -70,6 +70,11 @@ input{font:inherit;width:100%;padding:11px;border-radius:10px;border:1px solid v
 @keyframes draw{to{stroke-dashoffset:0}}
 @keyframes popIn{0%{opacity:0;transform:scale(.4)}18%{opacity:1;transform:scale(1.08)}30%{transform:scale(1)}78%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(.9)}}
 @keyframes shake{0%,100%{translate:0}25%{translate:-10px}50%{translate:10px}75%{translate:-6px}}
+.cgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.cgrid button{padding:12px 2px;font-family:"Barlow Condensed",sans-serif;font-weight:800;font-size:15px;text-transform:uppercase;border-radius:12px;color:#fff;border:2px solid transparent}
+.cgrid button.cur{border-color:#fff;box-shadow:0 0 0 2px rgba(255,255,255,.35)}
+.c1{background:#16a34a}.c2{background:#2563eb}.c3{background:#d97706}.c4{background:#b91c1c}.cX{background:#475569}
+.crow{display:flex;gap:6px;margin-top:8px}.crow button{flex:1;padding:8px 4px;font-size:14px}
 .hide{display:none!important}
 body.playing header{padding:6px 14px}
 body.playing .brand{min-height:0}
@@ -102,6 +107,7 @@ body.playing .meta{margin:2px 0 6px}
     <button class="chip on" data-n="20">20</button><button class="chip" data-n="50">50</button><button class="chip" data-n="100">100</button>
   </div></div>
   <button class="y big" id="bGo">Commencer</button>
+  <button class="o big" id="bCls" style="margin-top:12px;font-size:16px">Classer les rues</button>
   <p style="font-size:12px;opacity:.6;margin-top:22px">Une rue est trouvée si tu touches à moins de 50 m. L'indice affiche le quartier. Données © OpenStreetMap, IGN.</p>
 </div>
 
@@ -124,7 +130,7 @@ const TYPES=['rue','boulevard','bd','avenue','av','chemin','place','impasse','tr
 function core(n){let s=norm(n);for(const t of TYPES.sort((a,b)=>b.length-a.length))if(s.startsWith(t+' ')){s=s.slice(t.length+1);break}return s.replace(/^(de la|de l|des|du|de|d|la|le|les|l) /,'')}
 function store(k,v){try{if(v===undefined)return JSON.parse(localStorage.getItem(k)||'null');localStorage.setItem(k,JSON.stringify(v))}catch(e){return null}}
 
-fetch('data.json').then(r=>r.json()).then(d=>{DATA=d;d.streets.forEach((s,i)=>{s.i=i;s.pm=s.g.map(l=>l.map(c=>P(c[0],c[1])))});init()});
+fetch('data.json').then(r=>r.json()).then(d=>{DATA=d;d.streets.forEach((s,i)=>{s.i=i;s.d0=s.d;s.pm=s.g.map(l=>l.map(c=>P(c[0],c[1])))});DATA.all=d.streets;applyCls();init()});
 
 function init(){
   map=L.map('map',{zoomControl:true,zoomSnap:0.25,zoomDelta:0.5,attributionControl:true,preferCanvas:true,minZoom:13,maxZoom:19});
@@ -142,9 +148,8 @@ function init(){
     L.tooltip({permanent:true,direction:'top',offset:[0,-14],className:'cis'}).setLatLng(cc).setContent('CIS STP').addTo(map);}
   quartLayer=L.layerGroup().addTo(map);
   drawStreets();
-  const zs=['Tout le secteur',...LV.map(x=>x[0])];
-  $('zones').innerHTML=zs.map(z=>`<button class="chip${z===zone?' on':''}${z==='Tout le secteur'?' full':''}" data-z="${z}">${z}<small>${(LV.find(x=>x[0]===z)||[0,0,'Toutes les rues'])[2]} · ${pool(z).length} rues</small></button>`).join('');
-  pick('zones','z',v=>zone=v);pick('nbs','n',v=>nb=+v);
+  renderZones();
+  $('bCls').onclick=startCls;updClsBtn();pick('nbs','n',v=>nb=+v);
   const tab=m=>{mode=m;$('tQuiz').classList.toggle('on',m==='quiz');$('tMuet').classList.toggle('on',m==='muet');$('tLearn').classList.toggle('on',m==='learn');$('nbBox').classList.toggle('hide',m!=='quiz');$('lvBox').classList.toggle('hide',m!=='quiz');$('learnInfo').classList.toggle('hide',m!=='learn');goHome()};
   $('tLearn').onclick=()=>tab('learn');
   $('tQuiz').onclick=()=>tab('quiz');$('tMuet').onclick=()=>tab('muet');
@@ -152,7 +157,12 @@ function init(){
   $('fondBtn').onclick=()=>setFond(FONDS[(FONDS.indexOf(fond)+1)%FONDS.length]);
   setFond('ign');
 }
-function goHome(){document.body.classList.remove('playing');$('home').classList.remove('hide');$('top').classList.add('hide');$('bot').classList.add('hide');map.off('click');quartLayer.clearLayers();if(marker){map.removeLayer(marker);marker=null}setTimeout(()=>map.invalidateSize(),50)}
+function renderZones(){
+  const zs=['Tout le secteur',...LV.map(x=>x[0])];
+  $('zones').innerHTML=zs.map(z=>`<button class="chip${z===zone?' on':''}${z==='Tout le secteur'?' full':''}" data-z="${z}">${z}<small>${(LV.find(x=>x[0]===z)||[0,0,'Toutes les rues'])[2]} · ${pool(z).length} rues</small></button>`).join('');
+  pick('zones','z',v=>zone=v);
+}
+function goHome(){if(CL.on){CL.on=false;applyCls();drawStreets();renderZones();updClsBtn()}document.body.classList.remove('playing');$('home').classList.remove('hide');$('top').classList.add('hide');$('bot').classList.add('hide');map.off('click');quartLayer.clearLayers();if(marker){map.removeLayer(marker);marker=null}setTimeout(()=>map.invalidateSize(),50)}
 function quit(){return `<button class="sm" onclick="goHome()">Quitter</button>`}
 function shownBars(){document.body.classList.add('playing');$('top').classList.remove('hide');$('bot').classList.remove('hide');setTimeout(()=>map.invalidateSize(),50)}
 const FONDS=['ign','sat','uni'],FNAME={sat:'Satellite',ign:'Plan IGN',uni:'Plan uni'};let fond='sat',ign=null;
@@ -277,6 +287,68 @@ function learnCheck(){
   map.fitBounds(hl.getBounds().extend(marker.getLatLng()),{...PAD(60),maxZoom:17});
   $('bot').innerHTML=`<div class="fb" style="margin:0 0 8px"><b style="color:${ok?'var(--vert)':'var(--rouge)'}">${ok?'✓':'✗'}</b> ${msg} · ${s.q}</div><div class="row"><button class="y" id="bNext">Rue suivante</button></div>`;
   $('bNext').onclick=learnNext;
+}
+
+
+/* ---------- Classement des rues ---------- */
+const CLN={1:'Facile',2:'Modéré',3:'Difficile',4:'Extrême',X:'Exclue'};
+const CL={on:false,order:[],idx:0,hist:[],hl:null};
+function clsGet(){return store('cls')||{}}
+function applyCls(){
+  const c=clsGet();
+  DATA.all.forEach(s=>{const v=c[s.n];s.d=(v&&v!=='X')?+v:s.d0});
+  DATA.streets=DATA.all.filter(s=>c[s.n]!=='X');
+}
+function updClsBtn(){const n=Object.keys(clsGet()).length;$('bCls').textContent=`Classer les rues (${n} / ${DATA.all.length})`}
+function startCls(){
+  $('home').classList.add('hide');CL.on=true;
+  DATA.streets=DATA.all;drawStreets();quartLayer.clearLayers();
+  const c=clsGet();
+  CL.order=DATA.all.slice().sort((a,b)=>(a.d0-b.d0)||a.q.localeCompare(b.q)||a.n.localeCompare(b.n));
+  CL.idx=Math.max(0,CL.order.findIndex(s=>!c[s.n]));CL.hist=[];
+  shownBars();clsShow();
+}
+function clsShow(){
+  const c=clsGet(),done=Object.keys(c).length,N=CL.order.length;
+  if(CL.idx>=N){clsEnd();return}
+  const s=CL.order[CL.idx],cur=c[s.n]||null;
+  quartLayer.clearLayers();
+  L.polyline(s.g,{color:'#ff7a00',weight:8,opacity:1,interactive:false,lineCap:'round'}).addTo(quartLayer);
+  const b=L.polyline(s.g).getBounds();
+  setTimeout(()=>map.fitBounds(b,{...PAD(70),maxZoom:17}),60);
+  $('top').innerHTML=`<div class="qrow"><div class="q">${s.n}</div>${quit()}</div><div class="meta"><span>${s.q} · proposé : ${CLN[s.d0]}</span><span>${done} / ${N}</span></div><div class="prog"><i style="width:${done/N*100}%"></i></div>`;
+  $('bot').innerHTML=`<div class="cgrid">${['1','2','3','4','X'].map(k=>`<button class="c${k}${cur===k?' cur':''}" data-k="${k}">${CLN[k]}</button>`).join('')}</div>
+   <div class="crow"><button class="sm" id="cBack">← Retour</button><button class="sm" id="cSkip">Passer</button><button class="sm" id="cExp">Exporter</button></div>`;
+  $('bot').querySelectorAll('.cgrid button').forEach(bt=>bt.onclick=()=>clsSet(s,bt.dataset.k));
+  $('cBack').onclick=()=>{if(CL.hist.length){CL.idx=CL.hist.pop();clsShow()}};
+  $('cSkip').onclick=()=>{CL.hist.push(CL.idx);CL.idx++;clsShow()};
+  $('cExp').onclick=clsExport;
+}
+function clsSet(s,k){
+  const c=clsGet();c[s.n]=k;store('cls',c);
+  CL.hist.push(CL.idx);
+  // next unclassified after current, else next
+  let j=CL.order.findIndex((x,i)=>i>CL.idx&&!c[x.n]);
+  CL.idx=j<0?CL.order.length:j;clsShow();
+}
+function clsText(){
+  const c=clsGet();let t=`Classement secteur STP — ${Object.keys(c).length} / ${DATA.all.length} rues\n`;
+  for(const k of ['1','2','3','4','X']){const ns=DATA.all.filter(s=>c[s.n]===k).map(s=>s.n).sort();t+=`\n## ${CLN[k]} (${ns.length})\n`+ns.join('\n')+'\n'}
+  return t;
+}
+async function clsExport(){
+  const t=clsText();
+  try{if(navigator.share){await navigator.share({title:'Classement secteur STP',text:t});return}}catch(e){}
+  try{await navigator.clipboard.writeText(t);alertMsg('Classement copié : colle-le dans Claude.');return}catch(e){}
+  const w=window.open('','_blank');if(w){w.document.write('<pre>'+t.replace(/</g,'&lt;')+'</pre>')}
+}
+function alertMsg(m){const f=document.createElement('div');f.textContent=m;f.style.cssText='position:fixed;left:50%;top:40%;transform:translateX(-50%);z-index:3000;background:#0d2d57;color:#fff;padding:12px 16px;border-radius:12px;border:1px solid #4aa3ef;font-weight:600';document.body.appendChild(f);setTimeout(()=>f.remove(),1800)}
+function clsEnd(){
+  quartLayer.clearLayers();const c=clsGet(),n=Object.keys(c).length;
+  $('top').innerHTML=`<div class="qrow"><div class="q">Classement : ${n} / ${DATA.all.length}</div>${quit()}</div><div class="meta"><span>${n<DATA.all.length?'Des rues ont été passées':'Toutes les rues sont classées'}</span></div>`;
+  $('bot').innerHTML=`<div class="fb" style="margin:0 0 8px">Envoie le classement à Claude pour l'intégrer définitivement.</div><div class="row"><button class="y" id="cExp2">Exporter</button>${n<DATA.all.length?'<button class="o" id="cRe">Reprendre les passées</button>':''}</div>`;
+  $('cExp2').onclick=clsExport;
+  if($('cRe'))$('cRe').onclick=()=>{CL.idx=Math.max(0,CL.order.findIndex(s=>!clsGet()[s.n]));clsShow()};
 }
 
 /* ---------- Plan muet ---------- */
