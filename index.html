@@ -107,7 +107,6 @@ body.playing .meta{margin:2px 0 6px}
     <button class="chip on" data-n="20">20</button><button class="chip" data-n="50">50</button><button class="chip" data-n="100">100</button>
   </div></div>
   <button class="y big" id="bGo">Commencer</button>
-  <button class="o big" id="bCls" style="margin-top:12px;font-size:16px">Classer les rues</button>
   <p style="font-size:12px;opacity:.6;margin-top:22px">Une rue est trouvée si tu touches à moins de 50 m. L'indice affiche le quartier. Données © OpenStreetMap, IGN.</p>
 </div>
 
@@ -148,8 +147,7 @@ function init(){
     L.tooltip({permanent:true,direction:'top',offset:[0,-14],className:'cis'}).setLatLng(cc).setContent('CIS STP').addTo(map);}
   quartLayer=L.layerGroup().addTo(map);
   drawStreets();
-  renderZones();
-  $('bCls').onclick=startCls;updClsBtn();pick('nbs','n',v=>nb=+v);
+  renderZones();pick('nbs','n',v=>nb=+v);
   const tab=m=>{mode=m;$('tQuiz').classList.toggle('on',m==='quiz');$('tMuet').classList.toggle('on',m==='muet');$('tLearn').classList.toggle('on',m==='learn');$('nbBox').classList.toggle('hide',m!=='quiz');$('lvBox').classList.toggle('hide',m!=='quiz');$('learnInfo').classList.toggle('hide',m!=='learn');goHome()};
   $('tLearn').onclick=()=>tab('learn');
   $('tQuiz').onclick=()=>tab('quiz');$('tMuet').onclick=()=>tab('muet');
@@ -162,7 +160,7 @@ function renderZones(){
   $('zones').innerHTML=zs.map(z=>`<button class="chip${z===zone?' on':''}${z==='Tout le secteur'?' full':''}" data-z="${z}">${z}<small>${(LV.find(x=>x[0]===z)||[0,0,'Toutes les rues'])[2]} · ${pool(z).length} rues</small></button>`).join('');
   pick('zones','z',v=>zone=v);
 }
-function goHome(){if(CL.on){CL.on=false;applyCls();drawStreets();renderZones();updClsBtn()}document.body.classList.remove('playing');$('home').classList.remove('hide');$('top').classList.add('hide');$('bot').classList.add('hide');map.off('click');quartLayer.clearLayers();if(marker){map.removeLayer(marker);marker=null}setTimeout(()=>map.invalidateSize(),50)}
+function goHome(){if(CL.on){CL.on=false;applyCls();drawStreets();renderZones()}document.body.classList.remove('playing');$('home').classList.remove('hide');$('top').classList.add('hide');$('bot').classList.add('hide');map.off('click');quartLayer.clearLayers();if(marker){map.removeLayer(marker);marker=null}setTimeout(()=>map.invalidateSize(),50)}
 function quit(){return `<button class="sm" onclick="goHome()">Quitter</button>`}
 function shownBars(){document.body.classList.add('playing');$('top').classList.remove('hide');$('bot').classList.remove('hide');setTimeout(()=>map.invalidateSize(),50)}
 const FONDS=['ign','sat','uni'],FNAME={sat:'Satellite',ign:'Plan IGN',uni:'Plan uni'};let fond='sat',ign=null;
