@@ -49,7 +49,9 @@ button:disabled{opacity:.45}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .chip{padding:12px;border-radius:14px;background:linear-gradient(180deg,rgba(36,90,156,.55),rgba(18,58,107,.55));border:2px solid rgba(124,196,255,.15);text-align:left;font-weight:600}
 .chip.full{grid-column:1/-1}
-#zones .chip{padding:8px 10px;font-size:14px}#zones .chip small{font-size:11px}
+.selw{position:relative}.selw:after{content:"";position:absolute;right:16px;top:50%;width:9px;height:9px;border-right:2px solid #bfe0ff;border-bottom:2px solid #bfe0ff;transform:translateY(-70%) rotate(45deg);pointer-events:none}
+.sel{width:100%;appearance:none;-webkit-appearance:none;font:inherit;font-size:16px;font-weight:600;color:#fff;padding:14px 40px 14px 14px;border-radius:14px;border:2px solid var(--ciel);background:linear-gradient(180deg,#2f72bf,#1d4f8f)}
+.sel option{color:#000}
 .chip.on{border-color:var(--ciel);background:linear-gradient(180deg,#2f72bf,#1d4f8f);box-shadow:0 0 0 3px rgba(74,163,239,.18)}
 .chip small{display:block;opacity:.75;font-size:12px;margin-top:2px;font-weight:400}
 .big{width:100%;margin-top:22px;padding:16px;font-size:20px}
@@ -101,7 +103,7 @@ body.playing .meta{margin:2px 0 6px}
 <div id="home">
   
   <div id="lvBox"><h2>Secteur</h2>
-  <div class="grid" id="zones"></div>
+  <div class="selw"><select id="zones" class="sel" aria-label="Secteur"></select></div>
   <h2>Difficulté</h2>
   <div class="grid" id="lvls"></div></div>
   <div id="learnInfo" class="hide"><h2>Apprentissage</h2><p style="margin:0;line-height:1.45;opacity:.9">Pas de score ni de limite. Tu commences par les grands axes.<br>3 rues trouvées d'affilée (à moins de 50 m) : niveau supérieur.<br>Une erreur : retour au niveau inférieur, et la rue ratée revient un peu plus tard.</p></div>
@@ -163,8 +165,8 @@ function renderZones(){
   const qs=Object.keys(cnt).filter(q=>q!=='?'&&cnt[q]>=3).sort((a,b)=>cnt[b]-cnt[a]);
   if(zone!=='Tout le secteur'&&!qs.includes(zone))zone='Tout le secteur';
   const zs=['Tout le secteur',...qs];
-  $('zones').innerHTML=zs.map(z=>`<button class="chip${z===zone?' on':''}${z==='Tout le secteur'?' full':''}" data-z="${z}">${z}<small>${pool(z,'Toutes').length} rues</small></button>`).join('');
-  pick('zones','z',v=>{zone=v;renderLvls()});
+  $('zones').innerHTML=zs.map(z=>`<option value="${z}"${z===zone?' selected':''}>${z} — ${pool(z,'Toutes').length} rues</option>`).join('');
+  $('zones').onchange=e=>{zone=e.target.value;renderLvls()};
   renderLvls();
 }
 function renderLvls(){
