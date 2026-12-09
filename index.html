@@ -58,7 +58,7 @@ button:disabled{opacity:.45}
 .big{width:100%;margin-top:22px;padding:16px;font-size:20px}
 .prog{height:5px;background:rgba(124,196,255,.15);overflow:hidden;margin:0 -14px}.prog i{display:block;height:100%;background:linear-gradient(90deg,#4aa3ef,#bfe0ff)}
 input{font:inherit;width:100%;padding:11px;border-radius:10px;border:1px solid var(--line);background:#06142b;color:var(--blanc)}
-.sar{pointer-events:none}.sar svg{display:block;filter:drop-shadow(0 0 1.5px rgba(0,0,0,.7))}
+.sar{pointer-events:none}.sar svg{display:block;filter:drop-shadow(0 0 1px rgba(0,0,0,.85))}
 .sens{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:9px;font-size:12px;font-weight:600;background:rgba(124,196,255,.15);color:var(--ciel);white-space:nowrap}
 .lbl{background:rgba(8,26,54,.88);color:var(--vert);border:0;box-shadow:none;font-size:11px;font-weight:600;padding:1px 5px}
 .lbl:before{display:none}
@@ -229,21 +229,34 @@ function showSens(s){SENS={s,lay:L.layerGroup().addTo(quartLayer)};drawSens()}
 function clearSens(){if(SENS){SENS.lay.remove();SENS=null}}
 function drawSens(){
   if(!SENS)return;const g=SENS.lay;g.clearLayers();if(!map.hasLayer(g))return;
-  const s=SENS.s;if(!s.ow)return;
-  const z=map.getZoom(),c=Math.cos(LAT0*Math.PI/180),mpp=156543.03*c/Math.pow(2,z),step=Math.max(25,85*mpp);
-  const kx=111320*c,ky=110540;
-  for(const l of s.ow){
+  const s=SENS.s,z=map.getZoom();if(z<13)return;
+  const c=Math.cos(LAT0*Math.PI/180),mpp=156543.03*c/Math.pow(2,z),kx=111320*c,ky=110540;
+  const ow=s.ow||[],dw=s.dw||(s.sens==='D'||s.sens==='C'?s.g:[]);
+  const ang=(a,b)=>Math.atan2(-(b[0]-a[0])*ky,(b[1]-a[1])*kx)*180/Math.PI;
+  const icon=(html,w,h)=>L.divIcon({className:'sar',iconSize:[w,h],iconAnchor:[w/2,h/2],html});
+  const mk=(ll,html,w,h)=>L.marker(ll,{interactive:false,keyboard:false,icon:icon(html,w,h)}).addTo(g);
+  // double sens : ligne médiane blanche en pointillés (marquage axial)
+  for(const l of dw)L.polyline(l,{color:'#fff',weight:1.8,opacity:.95,dashArray:'6 6',interactive:false,lineCap:'butt'}).addTo(g);
+  // sens unique : chevrons
+  const step=Math.max(14,38*mpp);
+  for(const l of ow){
     const P=l.map(p=>[(p[1]-l[0][1])*kx,(p[0]-l[0][0])*ky]);let tot=0;const seg=[];
     for(let i=1;i<P.length;i++){const d=Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]);seg.push(d);tot+=d}
-    if(tot<15)continue;
+    if(tot<12)continue;
     const n=Math.max(1,Math.floor(tot/step)),gap=tot/n;
     for(let k=0;k<n;k++){
       let want=gap*(k+.5),i=0;while(i<seg.length-1&&want>seg[i]){want-=seg[i];i++}
       const f=seg[i]?want/seg[i]:0,a=l[i],b=l[i+1];
-      const lat=a[0]+(b[0]-a[0])*f,lon=a[1]+(b[1]-a[1])*f;
-      const ang=Math.atan2(-(b[0]-a[0])*ky,(b[1]-a[1])*kx)*180/Math.PI;
-      L.marker([lat,lon],{interactive:false,keyboard:false,icon:L.divIcon({className:'sar',iconSize:[16,16],iconAnchor:[8,8],
-        html:`<svg width="16" height="16" viewBox="0 0 16 16" style="transform:rotate(${ang}deg)"><path d="M3 3.5 L12 8 L3 12.5 L5.5 8 Z" fill="#fff" stroke="#0b2447" stroke-width="1.2" stroke-linejoin="round"/></svg>`})}).addTo(g);
+      mk([a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f],`<svg width="14" height="14" viewBox="0 0 14 14" style="transform:rotate(${ang(a,b)}deg)"><path d="M4 2.5 L10 7 L4 11.5" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`,14,14);
+    }
+  }
+  // bascule sens unique / double sens : barre blanche perpendiculaire
+  if(ow.length&&dw.length){
+    const ends=[];for(const l of dw){ends.push(l[0],l[l.length-1])}
+    const near=(p,q)=>Math.hypot((p[1]-q[1])*kx,(p[0]-q[0])*ky)<4;const done=[];
+    for(const l of ow)for(const [p,q] of [[l[0],l[1]],[l[l.length-1],l[l.length-2]]]){
+      if(!ends.some(e=>near(e,p))||done.some(d=>near(d,p)))continue;done.push(p);
+      mk(p,`<svg width="18" height="18" viewBox="0 0 18 18" style="transform:rotate(${ang(q,p)}deg)"><rect x="7.5" y="1" width="3" height="16" rx="1.5" fill="#fff" stroke="#0b2447" stroke-width="1"/></svg>`,18,18);
     }
   }
 }
@@ -285,7 +298,7 @@ function showQuartier(q){
 function validate(){
   if(!marker)return;shown=true;const s=Q[qi],d=distTo(s,marker.getLatLng());
   const okk=d<=50;if(okk)score++;results.push({n:s.n,ok:okk,d});popResult(okk);
-  const hl=L.polyline(s.g,{color:'#e5484d',weight:7}).addTo(quartLayer);
+  const hl=L.polyline(s.g,{color:'#e5484d',weight:9}).addTo(quartLayer);
   map.fitBounds(hl.getBounds().extend(marker.getLatLng()),{...PAD(60),maxZoom:17});showSens(s);
   const msg=d<=15?'En plein dans la rue !':d<=50?'Tout près.':d<=120?'Dans le coin.':d<=300?'Pas loin, mais pas dedans.':'Raté.';
   $('bot').innerHTML=`<div class="fb" style="margin:0 0 8px"><b style="color:${okk?'var(--vert)':'var(--rouge)'}">${okk?'✓':'✗'}</b> ${msg} (${Math.round(d)} m) · ${s.q}${sensTag(s)}</div><div class="row"><button class="y" id="bNext">${qi+1<Q.length?'Question suivante':'Voir le résultat'}</button></div>`;
@@ -339,7 +352,7 @@ function learnCheck(){
   if(ok){lstats.ok++;if(lhint){msg='Trouvée, avec indice : la série ne progresse pas.'}else{LS++;msg='Trouvée !';if(LS>=5){if(LL<3){LL++;msg=`Trouvée ! Niveau supérieur : <b>${LNAMES[LL-1]}</b>`}else msg='Trouvée ! Tu es au niveau maximum.';LS=0}}}
   else{lstats.ko++;LS=0;LQ.push({s,at:LN+4});const old=LL;if(LL>1)LL--;msg=`Ratée (${Math.round(d)} m). `+(LL<old?`Retour au niveau <b>${LNAMES[LL-1]}</b>.`:'')+' Elle reviendra plus tard.'}
   lstats.best=Math.max(lstats.best,LL);
-  const hl=L.polyline(s.g,{color:ok?'#3ddc97':'#ff4d4f',weight:7}).addTo(quartLayer);
+  const hl=L.polyline(s.g,{color:ok?'#3ddc97':'#ff4d4f',weight:9}).addTo(quartLayer);
   map.fitBounds(hl.getBounds().extend(marker.getLatLng()),{...PAD(60),maxZoom:17});showSens(s);
   $('bot').innerHTML=`<div class="fb" style="margin:0 0 8px"><b style="color:${ok?'var(--vert)':'var(--rouge)'}">${ok?'✓':'✗'}</b> ${msg} · ${s.q}${sensTag(s)}</div><div class="row"><button class="y" id="bNext">Rue suivante</button></div>`;
   $('bNext').onclick=learnNext;
@@ -477,7 +490,7 @@ function imposeChoose(msg){
    <div class="row">${ILV.map(l=>`<button class="o" data-v="${l[1]}" data-n="${l[0]}">${l[0]}</button>`).join('')}</div>`;
   $('bot').querySelectorAll('button[data-v]').forEach(b=>b.onclick=()=>imposeAsk(+b.dataset.v,b.dataset.n));
 }
-function imposeClear(){clearSens();if(IM.cur){IM.cur._hl=1;IM.cur.lay.setStyle({color:SC(),opacity:OP()});reweight()}}
+function imposeClear(){clearSens();if(IM.hl){IM.hl.remove();IM.hl=null}if(IM.cur){IM.cur._hl=1;IM.cur.lay.setStyle({color:SC(),opacity:OP()});reweight()}}
 function imposeAsk(d,name){
   imposeClear();
   let p=DATA.streets.filter(s=>s.d===d&&!IM.asked.has(s.n));
@@ -500,7 +513,7 @@ function imposeCheck(){
 }
 function imposeEnd(ok,v){
   const s=IM.cur;IM.done=true;ok?IM.ok++:IM.ko++;popResult(ok);
-  s.lay.setStyle({color:ok?(fond==='ign'?'#0a8f5a':'#3ecf8e'):'#ef4444',opacity:1});showSens(s);
+  const hl=L.polyline(s.g,{color:ok?(fond==='ign'?'#0a8f5a':'#3ecf8e'):'#ef4444',weight:9,interactive:false}).addTo(quartLayer);IM.hl=hl;s.lay.setStyle({opacity:0});map.fitBounds(hl.getBounds(),{...PAD(60),maxZoom:16});showSens(s);
   updImpose();
   imposeChoose(ok?`<b style="color:var(--vert)">Juste !</b> ${s.n} <span style="opacity:.7">(${s.q})</span>${sensTag(s)}`
     :`<b style="color:var(--rouge)">${v?'Non.':'Réponse :'}</b> C'était <b style="color:var(--jaune)">${s.n}</b> <span style="opacity:.7">(${s.q})</span>${sensTag(s)}`);
