@@ -58,6 +58,8 @@ button:disabled{opacity:.45}
 .big{width:100%;margin-top:22px;padding:16px;font-size:20px}
 .prog{height:5px;background:rgba(124,196,255,.15);overflow:hidden;margin:0 -14px}.prog i{display:block;height:100%;background:linear-gradient(90deg,#4aa3ef,#bfe0ff)}
 input{font:inherit;width:100%;padding:11px;border-radius:10px;border:1px solid var(--line);background:#06142b;color:var(--blanc)}
+.sar{pointer-events:none}.sar svg{display:block;filter:drop-shadow(0 0 1.5px rgba(0,0,0,.7))}
+.sens{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:9px;font-size:12px;font-weight:600;background:rgba(124,196,255,.15);color:var(--ciel);white-space:nowrap}
 .lbl{background:rgba(8,26,54,.88);color:var(--vert);border:0;box-shadow:none;font-size:11px;font-weight:600;padding:1px 5px}
 .lbl:before{display:none}
 .cis{background:#ff3b3b;color:#fff;border:0;font-weight:800;font-size:11px;padding:1px 6px;box-shadow:none;font-family:"Barlow Condensed",sans-serif;letter-spacing:1px}.cis:before{display:none}
@@ -220,6 +222,33 @@ function drawStreets(set){
 }
 function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a}
 
+/* ---------- Sens de circulation ---------- */
+var SENS=null;const SENSTXT={U:'Sens unique',D:'Double sens',C:'Double sens · chaussées séparées',M:'Sens mixte · voir les flèches'};
+function sensTag(s){return s.sens?`<span class="sens">${s.sens==='D'?'⇄':'→'} ${SENSTXT[s.sens]}</span>`:''}
+function showSens(s){SENS={s,lay:L.layerGroup().addTo(quartLayer)};drawSens()}
+function clearSens(){if(SENS){SENS.lay.remove();SENS=null}}
+function drawSens(){
+  if(!SENS)return;const g=SENS.lay;g.clearLayers();if(!map.hasLayer(g))return;
+  const s=SENS.s;if(!s.ow)return;
+  const z=map.getZoom(),c=Math.cos(LAT0*Math.PI/180),mpp=156543.03*c/Math.pow(2,z),step=Math.max(25,85*mpp);
+  const kx=111320*c,ky=110540;
+  for(const l of s.ow){
+    const P=l.map(p=>[(p[1]-l[0][1])*kx,(p[0]-l[0][0])*ky]);let tot=0;const seg=[];
+    for(let i=1;i<P.length;i++){const d=Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]);seg.push(d);tot+=d}
+    if(tot<15)continue;
+    const n=Math.max(1,Math.floor(tot/step)),gap=tot/n;
+    for(let k=0;k<n;k++){
+      let want=gap*(k+.5),i=0;while(i<seg.length-1&&want>seg[i]){want-=seg[i];i++}
+      const f=seg[i]?want/seg[i]:0,a=l[i],b=l[i+1];
+      const lat=a[0]+(b[0]-a[0])*f,lon=a[1]+(b[1]-a[1])*f;
+      const ang=Math.atan2(-(b[0]-a[0])*ky,(b[1]-a[1])*kx)*180/Math.PI;
+      L.marker([lat,lon],{interactive:false,keyboard:false,icon:L.divIcon({className:'sar',iconSize:[16,16],iconAnchor:[8,8],
+        html:`<svg width="16" height="16" viewBox="0 0 16 16" style="transform:rotate(${ang}deg)"><path d="M3 3.5 L12 8 L3 12.5 L5.5 8 Z" fill="#fff" stroke="#0b2447" stroke-width="1.2" stroke-linejoin="round"/></svg>`})}).addTo(g);
+    }
+  }
+}
+setTimeout(()=>map&&map.on('zoomend',drawSens),500);
+
 /* ---------- Trouve la rue ---------- */
 let Q,qi,score,hint,marker,shown,results;
 function start(){
@@ -257,9 +286,9 @@ function validate(){
   if(!marker)return;shown=true;const s=Q[qi],d=distTo(s,marker.getLatLng());
   const okk=d<=50;if(okk)score++;results.push({n:s.n,ok:okk,d});popResult(okk);
   const hl=L.polyline(s.g,{color:'#e5484d',weight:7}).addTo(quartLayer);
-  map.fitBounds(hl.getBounds().extend(marker.getLatLng()),{...PAD(60),maxZoom:17});
+  map.fitBounds(hl.getBounds().extend(marker.getLatLng()),{...PAD(60),maxZoom:17});showSens(s);
   const msg=d<=15?'En plein dans la rue !':d<=50?'Tout près.':d<=120?'Dans le coin.':d<=300?'Pas loin, mais pas dedans.':'Raté.';
-  $('bot').innerHTML=`<div class="fb" style="margin:0 0 8px"><b style="color:${okk?'var(--vert)':'var(--rouge)'}">${okk?'✓':'✗'}</b> ${msg} (${Math.round(d)} m) · ${s.q}</div><div class="row"><button class="y" id="bNext">${qi+1<Q.length?'Question suivante':'Voir le résultat'}</button></div>`;
+  $('bot').innerHTML=`<div class="fb" style="margin:0 0 8px"><b style="color:${okk?'var(--vert)':'var(--rouge)'}">${okk?'✓':'✗'}</b> ${msg} (${Math.round(d)} m) · ${s.q}${sensTag(s)}</div><div class="row"><button class="y" id="bNext">${qi+1<Q.length?'Question suivante':'Voir le résultat'}</button></div>`;
   $('bNext').onclick=()=>{qi++;qi<Q.length?ask():end()};
 }
 function end(){
@@ -311,8 +340,8 @@ function learnCheck(){
   else{lstats.ko++;LS=0;LQ.push({s,at:LN+4});const old=LL;if(LL>1)LL--;msg=`Ratée (${Math.round(d)} m). `+(LL<old?`Retour au niveau <b>${LNAMES[LL-1]}</b>.`:'')+' Elle reviendra plus tard.'}
   lstats.best=Math.max(lstats.best,LL);
   const hl=L.polyline(s.g,{color:ok?'#3ddc97':'#ff4d4f',weight:7}).addTo(quartLayer);
-  map.fitBounds(hl.getBounds().extend(marker.getLatLng()),{...PAD(60),maxZoom:17});
-  $('bot').innerHTML=`<div class="fb" style="margin:0 0 8px"><b style="color:${ok?'var(--vert)':'var(--rouge)'}">${ok?'✓':'✗'}</b> ${msg} · ${s.q}</div><div class="row"><button class="y" id="bNext">Rue suivante</button></div>`;
+  map.fitBounds(hl.getBounds().extend(marker.getLatLng()),{...PAD(60),maxZoom:17});showSens(s);
+  $('bot').innerHTML=`<div class="fb" style="margin:0 0 8px"><b style="color:${ok?'var(--vert)':'var(--rouge)'}">${ok?'✓':'✗'}</b> ${msg} · ${s.q}${sensTag(s)}</div><div class="row"><button class="y" id="bNext">Rue suivante</button></div>`;
   $('bNext').onclick=learnNext;
 }
 
@@ -448,7 +477,7 @@ function imposeChoose(msg){
    <div class="row">${ILV.map(l=>`<button class="o" data-v="${l[1]}" data-n="${l[0]}">${l[0]}</button>`).join('')}</div>`;
   $('bot').querySelectorAll('button[data-v]').forEach(b=>b.onclick=()=>imposeAsk(+b.dataset.v,b.dataset.n));
 }
-function imposeClear(){if(IM.cur){IM.cur._hl=1;IM.cur.lay.setStyle({color:SC(),opacity:OP()});reweight()}}
+function imposeClear(){clearSens();if(IM.cur){IM.cur._hl=1;IM.cur.lay.setStyle({color:SC(),opacity:OP()});reweight()}}
 function imposeAsk(d,name){
   imposeClear();
   let p=DATA.streets.filter(s=>s.d===d&&!IM.asked.has(s.n));
@@ -471,10 +500,10 @@ function imposeCheck(){
 }
 function imposeEnd(ok,v){
   const s=IM.cur;IM.done=true;ok?IM.ok++:IM.ko++;popResult(ok);
-  s.lay.setStyle({color:ok?(fond==='ign'?'#0a8f5a':'#3ecf8e'):'#ef4444',opacity:1});
+  s.lay.setStyle({color:ok?(fond==='ign'?'#0a8f5a':'#3ecf8e'):'#ef4444',opacity:1});showSens(s);
   updImpose();
-  imposeChoose(ok?`<b style="color:var(--vert)">Juste !</b> ${s.n} <span style="opacity:.7">(${s.q})</span>`
-    :`<b style="color:var(--rouge)">${v?'Non.':'Réponse :'}</b> C'était <b style="color:var(--jaune)">${s.n}</b> <span style="opacity:.7">(${s.q})</span>`);
+  imposeChoose(ok?`<b style="color:var(--vert)">Juste !</b> ${s.n} <span style="opacity:.7">(${s.q})</span>${sensTag(s)}`
+    :`<b style="color:var(--rouge)">${v?'Non.':'Réponse :'}</b> C'était <b style="color:var(--jaune)">${s.n}</b> <span style="opacity:.7">(${s.q})</span>${sensTag(s)}`);
 }
 document.addEventListener('DOMContentLoaded',()=>{});
 setTimeout(()=>map&&map.on('zoomend',toggleLabels),500);
