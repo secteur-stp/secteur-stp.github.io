@@ -187,6 +187,7 @@ function renderLvls(){
   pick('lvls','l',v=>lvl=v);
 }
 function goHome(){if(IM&&IM.cur){imposeClear();IM.cur=null}if(window.ZL){map.removeLayer(ZL);ZL=null;ZB=null}if(CL.on){CL.on=false;applyCls();drawStreets();renderZones()}document.body.classList.remove('playing');$('home').classList.remove('hide');$('top').classList.add('hide');$('bot').classList.add('hide');map.off('click');quartLayer.clearLayers();if(marker){map.removeLayer(marker);marker=null}setTimeout(()=>map.invalidateSize(),50)}
+function fitSector(){const b=$('bot'),bh=(b&&!b.classList.contains('hide'))?b.offsetHeight:0;const z=map.getBoundsZoom(SECB,false,L.point(20,20+bh))+1;map.setView(SECB.getCenter(),z)}
 function quit(){return `<button class="sm" onclick="goHome()">Quitter</button>`}
 function shownBars(){document.body.classList.add('playing');$('top').classList.remove('hide');$('bot').classList.remove('hide');setTimeout(()=>map.invalidateSize(),50)}
 const FONDS=['ign','sat','uni'],FNAME={sat:'Satellite',ign:'Plan IGN',uni:'Plan uni'};let fond='sat',ign=null;
@@ -270,7 +271,7 @@ function start(){
   if(!p.length){alertMsg('Aucune rue pour ce choix');goHome();return}
   drawStreets(new Set(p.map(s=>s.i)));
   if(marker){map.removeLayer(marker);marker=null}
-  shownBars();setTimeout(()=>{map.invalidateSize();map.fitBounds(L.featureGroup(p.map(s=>s.lay)).getBounds(),PAD(10))},150);
+  shownBars();setTimeout(()=>{map.invalidateSize();if(mode==='muet')map.fitBounds(L.featureGroup(p.map(s=>s.lay)).getBounds(),PAD(10));else fitSector()},150);
   if(mode==='muet')return muetMode==='impose'?startImpose():startMuet(p);
   if(mode==='learn')return startLearn();
   if(window.ZL){map.removeLayer(ZL);ZL=null}window.ZB=null;
@@ -280,7 +281,7 @@ function start(){
   ask();
 }
 function ask(){
-  if(qi>0)map.fitBounds(window.ZB||SECB,PAD(window.ZB?15:10));
+  if(qi>0){if(window.ZB)map.fitBounds(ZB,PAD(15));else fitSector()}
   shown=false;hint=false;quartLayer.clearLayers();if(marker){map.removeLayer(marker);marker=null}
   const s=Q[qi];
   $('top').innerHTML=`<div class="qrow"><div class="q">${s.n}</div>${quit()}</div><div class="meta"><span>Rue ${qi+1} / ${Q.length}</span><span>✓ ${score}</span></div><div class="prog"><i style="width:${qi/Q.length*100}%"></i></div>`;
@@ -337,7 +338,7 @@ function learnGauge(){
 }
 function learnNext(){
   lshown=false;lhint=false;quartLayer.clearLayers();if(marker){map.removeLayer(marker);marker=null}
-  if(LN>0)map.fitBounds(SECB,PAD(10));
+  if(LN>0)fitSector();
   lcur=learnPick();
   $('top').innerHTML=`<div class="qrow"><div class="q">${lcur.n}</div>${quit()}</div><div class="meta"><span>${learnGauge()} ${LNAMES[LL-1]}</span><span>Série ${LS}/5 · ✓${lstats.ok} ✗${lstats.ko}</span></div><div class="prog"><i style="width:${LS/5*100}%"></i></div>`;
   $('bot').innerHTML=`<div class="row"><button class="y" id="bVal" disabled>Valider</button><button class="o" id="bHint">Indice</button></div><div class="fb">Touche la carte à l'endroit de la rue.</div>`;
@@ -503,7 +504,7 @@ function imposeAsk(d,name){
    <div class="row"><button id="mShow">Je ne sais pas</button><button class="y" id="mOk">Valider</button></div>`;
   $('mOk').onclick=imposeCheck;$('mName').onkeydown=e=>{if(e.key==='Enter')imposeCheck()};
   $('mShow').onclick=()=>imposeEnd(false);
-  setTimeout(()=>{map.invalidateSize();map.fitBounds(s.lay.getBounds(),{...PAD(70),maxZoom:15})},60);
+  setTimeout(()=>{map.invalidateSize();map.fitBounds(s.lay.getBounds(),{...PAD(70),maxZoom:16})},60);
 }
 function imposeCheck(){
   if(!IM.cur||IM.done)return;const v=$('mName').value;if(!v.trim())return;
