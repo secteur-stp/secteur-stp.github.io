@@ -108,6 +108,11 @@ body.playing .meta{margin:2px 0 6px}
   <h2>Difficulté</h2>
   <div class="grid" id="lvls"></div></div>
   <div id="learnInfo" class="hide"><h2>Apprentissage</h2><p style="margin:0;line-height:1.45;opacity:.9">Pas de score ni de limite. Tu commences par les grands axes.<br>5 rues trouvées d'affilée (à moins de 50 m) : niveau supérieur.<br>Une erreur : retour au niveau inférieur, et la rue ratée revient un peu plus tard.</p></div>
+  <div id="muetBox" class="hide"><h2>Plan à l'aveugle</h2>
+  <div class="grid" id="mModes">
+    <button class="chip on" data-m="libre">Je choisis la rue<small>Touche une rue, nomme-la</small></button>
+    <button class="chip" data-m="impose">Rue imposée<small>Une rue au hasard, tu choisis le niveau</small></button>
+  </div></div>
   <div id="nbBox"><h2>Questions</h2>
   <div class="grid" id="nbs" style="grid-template-columns:1fr 1fr 1fr">
     <button class="chip on" data-n="20">20</button><button class="chip" data-n="50">50</button><button class="chip" data-n="100">100</button>
@@ -125,7 +130,7 @@ body.playing .meta{margin:2px 0 6px}
 <script src="https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.0.22/leaflet-maplibre-gl.js"></script>
 <script>
 const $=id=>document.getElementById(id);
-let DATA,map,sat,fondUni=false,streetLayer,quartLayer,mode='quiz',zone='Tout le secteur',lvl='Toutes',nb=20;
+let muetMode='libre';let DATA,map,sat,fondUni=false,streetLayer,quartLayer,mode='quiz',zone='Tout le secteur',lvl='Toutes',nb=20;
 const LAT0=43.2875,KX=111320*Math.cos(LAT0*Math.PI/180),KY=110540;
 const P=(la,lo)=>[(lo-5.41)*KX,(la-LAT0)*KY];
 function segD(p,a,b){const dx=b[0]-a[0],dy=b[1]-a[1],L=dx*dx+dy*dy;let t=L?((p[0]-a[0])*dx+(p[1]-a[1])*dy)/L:0;t=Math.max(0,Math.min(1,t));const x=a[0]+t*dx-p[0],y=a[1]+t*dy-p[1];return Math.hypot(x,y)}
@@ -153,8 +158,8 @@ function init(){
     L.tooltip({permanent:true,direction:'top',offset:[0,-14],className:'cis'}).setLatLng(cc).setContent('CIS STP').addTo(map);}
   quartLayer=L.layerGroup().addTo(map);
   drawStreets();
-  renderZones();pick('nbs','n',v=>nb=+v);
-  const tab=m=>{mode=m;$('tQuiz').classList.toggle('on',m==='quiz');$('tMuet').classList.toggle('on',m==='muet');$('tLearn').classList.toggle('on',m==='learn');$('nbBox').classList.toggle('hide',m!=='quiz');$('lvBox').classList.toggle('hide',m!=='quiz');$('learnInfo').classList.toggle('hide',m!=='learn');goHome()};
+  renderZones();pick('nbs','n',v=>nb=+v);pick('mModes','m',v=>muetMode=v);
+  const tab=m=>{mode=m;$('tQuiz').classList.toggle('on',m==='quiz');$('tMuet').classList.toggle('on',m==='muet');$('tLearn').classList.toggle('on',m==='learn');$('nbBox').classList.toggle('hide',m!=='quiz');$('lvBox').classList.toggle('hide',m!=='quiz');$('learnInfo').classList.toggle('hide',m!=='learn');$('muetBox').classList.toggle('hide',m!=='muet');goHome()};
   $('tLearn').onclick=()=>tab('learn');
   $('tQuiz').onclick=()=>tab('quiz');$('tMuet').onclick=()=>tab('muet');
   $('bGo').onclick=start;
@@ -179,7 +184,7 @@ function renderLvls(){
   $('lvls').innerHTML=ls.map(l=>{const n=pool(zone,l[0]).length;return `<button class="chip${l[0]===lvl?' on':''}" data-l="${l[0]}"${n?'':' disabled'}>${l[0]}<small>${l[2]} · ${n} rues</small></button>`}).join('');
   pick('lvls','l',v=>lvl=v);
 }
-function goHome(){if(window.ZL){map.removeLayer(ZL);ZL=null;ZB=null}if(CL.on){CL.on=false;applyCls();drawStreets();renderZones()}document.body.classList.remove('playing');$('home').classList.remove('hide');$('top').classList.add('hide');$('bot').classList.add('hide');map.off('click');quartLayer.clearLayers();if(marker){map.removeLayer(marker);marker=null}setTimeout(()=>map.invalidateSize(),50)}
+function goHome(){if(IM&&IM.cur){imposeClear();IM.cur=null}if(window.ZL){map.removeLayer(ZL);ZL=null;ZB=null}if(CL.on){CL.on=false;applyCls();drawStreets();renderZones()}document.body.classList.remove('playing');$('home').classList.remove('hide');$('top').classList.add('hide');$('bot').classList.add('hide');map.off('click');quartLayer.clearLayers();if(marker){map.removeLayer(marker);marker=null}setTimeout(()=>map.invalidateSize(),50)}
 function quit(){return `<button class="sm" onclick="goHome()">Quitter</button>`}
 function shownBars(){document.body.classList.add('playing');$('top').classList.remove('hide');$('bot').classList.remove('hide');setTimeout(()=>map.invalidateSize(),50)}
 const FONDS=['ign','sat','uni'],FNAME={sat:'Satellite',ign:'Plan IGN',uni:'Plan uni'};let fond='sat',ign=null;
@@ -224,7 +229,7 @@ function start(){
   drawStreets(new Set(p.map(s=>s.i)));
   if(marker){map.removeLayer(marker);marker=null}
   shownBars();setTimeout(()=>{map.invalidateSize();map.fitBounds(L.featureGroup(p.map(s=>s.lay)).getBounds(),PAD(10))},150);
-  if(mode==='muet')return startMuet(p);
+  if(mode==='muet')return muetMode==='impose'?startImpose():startMuet(p);
   if(mode==='learn')return startLearn();
   if(window.ZL){map.removeLayer(ZL);ZL=null}window.ZB=null;
   if(zone!=='Tout le secteur'){const Qd=DATA.quartiers.find(x=>x.n===zone);if(Qd){window.ZL=L.polygon(Qd.p,{color:'#16a34a',weight:3,dashArray:'8 7',fillColor:'#16a34a',fillOpacity:.06,interactive:false}).addTo(map);window.ZB=ZL.getBounds();setTimeout(()=>{map.invalidateSize();map.fitBounds(ZB,PAD(15))},320)}}
@@ -410,15 +415,66 @@ function markFound(s){
   tt._s=s;labels.addLayer(tt);toggleLabels();
 }
 function toggleLabels(){if(!labels)return;const z=map.getZoom()>=16;labels.eachLayer(t=>{const el=t.getElement();if(el)el.style.display=z?'':'none'})}
+function judge(s,v){
+  const amb=DATA.streets.filter(x=>core(x.n)===core(s.n)).length>1;
+  const full=norm(v)===norm(s.n), short=core(v)&&core(v)===core(s.n);
+  if(!full&&short&&amb)return 'amb';
+  return !!(full||short);
+}
+const AMBMSG=`<b style="color:var(--bleu)">Précise le type</b> (rue, chemin, hameau…) : plusieurs voies portent ce nom.`;
 function checkMuet(){
   if(!sel)return;const v=$('mName').value;if(!v.trim())return;
-  const amb=DATA.streets.filter(x=>core(x.n)===core(sel.n)).length>1;
-  const full=norm(v)===norm(sel.n), short=core(v)&&core(v)===core(sel.n);
-  if(!full&&short&&amb){$('mMsg').innerHTML=`<b style="color:var(--bleu)">Précise le type</b> (rue, chemin, hameau…) : plusieurs voies portent ce nom.`;return}
-  const ok=full||short;
+  const r=judge(sel,v);
+  if(r==='amb'){$('mMsg').innerHTML=AMBMSG;return}
+  const ok=r;
   popResult(ok);
   if(ok){found.add(sel.n);store('found',[...found]);markFound(sel);$('mMsg').innerHTML=`<b style="color:var(--vert)">Juste !</b> ${sel.n}`;$('mIn').classList.add('hide');sel=null;updMuet()}
   else{$('mMsg').innerHTML=`<b style="color:var(--rouge)">Non.</b> Réessaie ou révèle.`;}
+}
+/* ---------- Plan à l'aveugle : rue imposée ---------- */
+var IM={};
+const ILV=[['Facile',1],['Difficile',3],['Extrême',4]];
+function startImpose(){
+  found=new Set();labels=L.layerGroup().addTo(quartLayer);
+  IM={cur:null,done:false,asked:new Set(),ok:0,ko:0,lv:null};
+  updImpose();imposeChoose('Choisis le niveau de la première rue.');
+}
+function updImpose(){
+  const n=IM.ok+IM.ko;
+  $('top').innerHTML=`<div class="qrow"><div class="q">${IM.cur&&!IM.done?'Quelle est cette rue ?':'Plan à l\'aveugle'}</div>${quit()}</div><div class="meta"><span>Rue imposée${IM.lv?' · '+IM.lv:''}</span><span>✓ ${IM.ok} ✗ ${IM.ko}${n?' · '+Math.round(IM.ok/n*100)+' %':''}</span></div>`;
+}
+function imposeChoose(msg){
+  $('bot').innerHTML=`<div class="fb" id="mMsg">${msg}</div><div class="fb" style="opacity:.7;font-size:13px;margin-top:8px">Prochaine rue :</div>
+   <div class="row">${ILV.map(l=>`<button class="o" data-v="${l[1]}" data-n="${l[0]}">${l[0]}</button>`).join('')}</div>`;
+  $('bot').querySelectorAll('button[data-v]').forEach(b=>b.onclick=()=>imposeAsk(+b.dataset.v,b.dataset.n));
+}
+function imposeClear(){if(IM.cur){IM.cur._hl=1;IM.cur.lay.setStyle({color:SC(),opacity:OP()});reweight()}}
+function imposeAsk(d,name){
+  imposeClear();
+  let p=DATA.streets.filter(s=>s.d===d&&!IM.asked.has(s.n));
+  if(!p.length){DATA.streets.filter(s=>s.d===d).forEach(s=>IM.asked.delete(s.n));p=DATA.streets.filter(s=>s.d===d)}
+  const s=p[Math.random()*p.length|0];IM.asked.add(s.n);IM.cur=s;IM.done=false;IM.lv=name;
+  s._hl=1.6;s.lay.setStyle({color:fond==='ign'?'#e8590c':'#ffb020',opacity:1});s.lay.bringToFront();reweight();
+  updImpose();
+  $('bot').innerHTML=`<div class="fb" id="mMsg" style="opacity:.85">Nomme la rue en orange.</div>
+   <div class="row"><input id="mName" placeholder="Nom de la rue" autocomplete="off" autocorrect="off" spellcheck="false"></div>
+   <div class="row"><button id="mShow">Je ne sais pas</button><button class="y" id="mOk">Valider</button></div>`;
+  $('mOk').onclick=imposeCheck;$('mName').onkeydown=e=>{if(e.key==='Enter')imposeCheck()};
+  $('mShow').onclick=()=>imposeEnd(false);
+  setTimeout(()=>{map.invalidateSize();map.fitBounds(s.lay.getBounds(),{...PAD(70),maxZoom:15})},60);
+}
+function imposeCheck(){
+  if(!IM.cur||IM.done)return;const v=$('mName').value;if(!v.trim())return;
+  const r=judge(IM.cur,v);
+  if(r==='amb'){$('mMsg').innerHTML=AMBMSG;return}
+  imposeEnd(r,v);
+}
+function imposeEnd(ok,v){
+  const s=IM.cur;IM.done=true;ok?IM.ok++:IM.ko++;popResult(ok);
+  s.lay.setStyle({color:ok?(fond==='ign'?'#0a8f5a':'#3ecf8e'):'#ef4444',opacity:1});
+  updImpose();
+  imposeChoose(ok?`<b style="color:var(--vert)">Juste !</b> ${s.n} <span style="opacity:.7">(${s.q})</span>`
+    :`<b style="color:var(--rouge)">${v?'Non.':'Réponse :'}</b> C'était <b style="color:var(--jaune)">${s.n}</b> <span style="opacity:.7">(${s.q})</span>`);
 }
 document.addEventListener('DOMContentLoaded',()=>{});
 setTimeout(()=>map&&map.on('zoomend',toggleLabels),500);
