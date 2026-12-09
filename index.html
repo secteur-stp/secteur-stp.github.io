@@ -496,7 +496,7 @@ function imposeAsk(d,name){
   let p=DATA.streets.filter(s=>s.d===d&&!IM.asked.has(s.n));
   if(!p.length){DATA.streets.filter(s=>s.d===d).forEach(s=>IM.asked.delete(s.n));p=DATA.streets.filter(s=>s.d===d)}
   const s=p[Math.random()*p.length|0];IM.asked.add(s.n);IM.cur=s;IM.done=false;IM.lv=name;
-  s._hl=1.6;s.lay.setStyle({color:fond==='ign'?'#e8590c':'#ffb020',opacity:1});s.lay.bringToFront();reweight();
+  s.lay.setStyle({opacity:0});IM.hl=L.polyline(s.g,{color:fond==='ign'?'#e8590c':'#ffb020',weight:9,interactive:false}).addTo(quartLayer);showSens(s);
   updImpose();
   $('bot').innerHTML=`<div class="fb" id="mMsg" style="opacity:.85">Nomme la rue en orange.</div>
    <div class="row"><input id="mName" placeholder="Nom de la rue" autocomplete="off" autocorrect="off" spellcheck="false"></div>
@@ -513,7 +513,7 @@ function imposeCheck(){
 }
 function imposeEnd(ok,v){
   const s=IM.cur;IM.done=true;ok?IM.ok++:IM.ko++;popResult(ok);
-  const hl=L.polyline(s.g,{color:ok?(fond==='ign'?'#0a8f5a':'#3ecf8e'):'#ef4444',weight:9,interactive:false}).addTo(quartLayer);IM.hl=hl;s.lay.setStyle({opacity:0});map.fitBounds(hl.getBounds(),{...PAD(60),maxZoom:16});showSens(s);
+  IM.hl.setStyle({color:ok?(fond==='ign'?'#0a8f5a':'#3ecf8e'):'#ef4444'});
   updImpose();
   imposeChoose(ok?`<b style="color:var(--vert)">Juste !</b> ${s.n} <span style="opacity:.7">(${s.q})</span>${sensTag(s)}`
     :`<b style="color:var(--rouge)">${v?'Non.':'Réponse :'}</b> C'était <b style="color:var(--jaune)">${s.n}</b> <span style="opacity:.7">(${s.q})</span>${sensTag(s)}`);
