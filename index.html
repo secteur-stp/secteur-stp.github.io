@@ -107,7 +107,7 @@ body.playing .meta{margin:2px 0 6px}
   <div class="grid"><button class="chip" id="zAll">Tout le secteur<small id="zAllN"></small></button><div class="selw"><select id="zones" class="sel" aria-label="Quartier"></select></div></div>
   <h2>Difficulté</h2>
   <div class="grid" id="lvls"></div></div>
-  <div id="learnInfo" class="hide"><h2>Apprentissage</h2><p style="margin:0;line-height:1.45;opacity:.9">Pas de score ni de limite. Tu commences par les grands axes.<br>3 rues trouvées d'affilée (à moins de 50 m) : niveau supérieur.<br>Une erreur : retour au niveau inférieur, et la rue ratée revient un peu plus tard.</p></div>
+  <div id="learnInfo" class="hide"><h2>Apprentissage</h2><p style="margin:0;line-height:1.45;opacity:.9">Pas de score ni de limite. Tu commences par les grands axes.<br>5 rues trouvées d'affilée (à moins de 50 m) : niveau supérieur.<br>Une erreur : retour au niveau inférieur, et la rue ratée revient un peu plus tard.</p></div>
   <div id="nbBox"><h2>Questions</h2>
   <div class="grid" id="nbs" style="grid-template-columns:1fr 1fr 1fr">
     <button class="chip on" data-n="20">20</button><button class="chip" data-n="50">50</button><button class="chip" data-n="100">100</button>
@@ -292,7 +292,7 @@ function learnNext(){
   lshown=false;lhint=false;quartLayer.clearLayers();if(marker){map.removeLayer(marker);marker=null}
   if(LN>0)map.fitBounds(SECB,PAD(10));
   lcur=learnPick();
-  $('top').innerHTML=`<div class="qrow"><div class="q">${lcur.n}</div>${quit()}</div><div class="meta"><span>${learnGauge()} ${LNAMES[LL-1]}</span><span>Série ${LS}/3 · ✓${lstats.ok} ✗${lstats.ko}</span></div><div class="prog"><i style="width:${LS/3*100}%"></i></div>`;
+  $('top').innerHTML=`<div class="qrow"><div class="q">${lcur.n}</div>${quit()}</div><div class="meta"><span>${learnGauge()} ${LNAMES[LL-1]}</span><span>Série ${LS}/5 · ✓${lstats.ok} ✗${lstats.ko}</span></div><div class="prog"><i style="width:${LS/5*100}%"></i></div>`;
   $('bot').innerHTML=`<div class="row"><button class="y" id="bVal" disabled>Valider</button><button class="o" id="bHint">Indice</button></div><div class="fb">Touche la carte à l'endroit de la rue.</div>`;
   $('bHint').onclick=()=>{lhint=true;$('bHint').disabled=true;showQuartier(lcur.q)};
   $('bVal').onclick=learnCheck;
@@ -302,7 +302,7 @@ function learnCheck(){
   if(!marker)return;lshown=true;const s=lcur,d=distTo(s,marker.getLatLng()),ok=d<=50;
   popResult(ok);
   let msg;
-  if(ok){lstats.ok++;if(lhint){msg='Trouvée, avec indice : la série ne progresse pas.'}else{LS++;msg='Trouvée !';if(LS>=3){if(LL<3){LL++;msg=`Trouvée ! Niveau supérieur : <b>${LNAMES[LL-1]}</b>`}else msg='Trouvée ! Tu es au niveau maximum.';LS=0}}}
+  if(ok){lstats.ok++;if(lhint){msg='Trouvée, avec indice : la série ne progresse pas.'}else{LS++;msg='Trouvée !';if(LS>=5){if(LL<3){LL++;msg=`Trouvée ! Niveau supérieur : <b>${LNAMES[LL-1]}</b>`}else msg='Trouvée ! Tu es au niveau maximum.';LS=0}}}
   else{lstats.ko++;LS=0;LQ.push({s,at:LN+4});const old=LL;if(LL>1)LL--;msg=`Ratée (${Math.round(d)} m). `+(LL<old?`Retour au niveau <b>${LNAMES[LL-1]}</b>.`:'')+' Elle reviendra plus tard.'}
   lstats.best=Math.max(lstats.best,LL);
   const hl=L.polyline(s.g,{color:ok?'#3ddc97':'#ff4d4f',weight:7}).addTo(quartLayer);
