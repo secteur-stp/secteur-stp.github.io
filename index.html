@@ -187,7 +187,7 @@ function renderLvls(){
   pick('lvls','l',v=>lvl=v);
 }
 function goHome(){if(IM&&IM.cur){imposeClear();IM.cur=null}if(window.ZL){map.removeLayer(ZL);ZL=null;ZB=null}if(CL.on){CL.on=false;applyCls();drawStreets();renderZones()}document.body.classList.remove('playing');$('home').classList.remove('hide');$('top').classList.add('hide');$('bot').classList.add('hide');map.off('click');quartLayer.clearLayers();if(marker){map.removeLayer(marker);marker=null}setTimeout(()=>map.invalidateSize(),50)}
-function fitSector(){const b=$('bot'),bh=(b&&!b.classList.contains('hide'))?b.offsetHeight:0;const z=map.getBoundsZoom(SECB,false,L.point(20,20+bh))+1;map.setView(SECB.getCenter(),z)}
+function fitSector(){const b=$('bot'),bh=(b&&!b.classList.contains('hide'))?b.offsetHeight:0;const z=map.getBoundsZoom(SECB,false,L.point(20,20+bh))+1;const c=DATA.cis?L.latLngBounds(DATA.cis).getCenter():SECB.getCenter();map.setView(map.unproject(map.project(c,z).add([0,bh/2]),z),z)}
 function quit(){return `<button class="sm" onclick="goHome()">Quitter</button>`}
 function shownBars(){document.body.classList.add('playing');$('top').classList.remove('hide');$('bot').classList.remove('hide');setTimeout(()=>map.invalidateSize(),50)}
 const FONDS=['ign','sat','uni'],FNAME={sat:'Satellite',ign:'Plan IGN',uni:'Plan uni'};let fond='sat',ign=null;
