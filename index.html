@@ -225,7 +225,7 @@ function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;
 
 /* ---------- Sens de circulation ---------- */
 var SENS=null;const SENSTXT={U:'Sens unique',D:'Double sens',C:'Double sens · chaussées séparées',M:'Sens mixte · voir les flèches'};
-function sensTag(s){return s.sens?`<span class="sens">${s.sens==='D'?'⇄':'→'} ${SENSTXT[s.sens]}</span>`:''}
+function sensTag(s){return (s.sens?`<span class="sens">${s.sens==='D'?'⇄':'→'} ${SENSTXT[s.sens]}</span>`:'')+(s.ped?`<span class="sens">• Partie piétonne</span>`:'')}
 function showSens(s){SENS={s,lay:L.layerGroup().addTo(quartLayer)};drawSens()}
 function clearSens(){if(SENS){SENS.lay.remove();SENS=null}}
 function drawSens(){
@@ -238,6 +238,8 @@ function drawSens(){
   const mk=(ll,html,w,h)=>L.marker(ll,{interactive:false,keyboard:false,icon:icon(html,w,h)}).addTo(g);
   // double sens : ligne médiane blanche en pointillés (marquage axial)
   for(const l of dw)L.polyline(l,{color:'#fff',weight:1.8,opacity:.95,dashArray:'6 6',interactive:false,lineCap:'butt'}).addTo(g);
+  // portion piétonne / escaliers : pointillés ronds
+  for(const l of s.ped||[])L.polyline(l,{color:'#fff',weight:3.2,opacity:1,dashArray:'0.1 7',lineCap:'round',interactive:false}).addTo(g);
   // sens unique : chevrons
   const step=Math.max(14,38*mpp);
   for(const l of ow){
