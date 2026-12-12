@@ -458,11 +458,23 @@ function markFound(s){
   tt._s=s;labels.addLayer(tt);toggleLabels();
 }
 function toggleLabels(){if(!labels)return;const z=map.getZoom()>=16;labels.eachLayer(t=>{const el=t.getElement();if(el)el.style.display=z?'':'none'})}
+const ABBR={st:'saint',ste:'sainte',bd:'boulevard',bld:'boulevard',boul:'boulevard',av:'avenue',ave:'avenue',ch:'chemin',imp:'impasse',tse:'traverse',trav:'traverse',pl:'place',dr:'docteur',doct:'docteur',gal:'general',mal:'marechal',cdt:'commandant',pdt:'president',all:'allee',crs:'cours',sq:'square'};
+const expand=v=>norm(v).split(' ').map(w=>ABBR[w]||w).join(' ');
+function lev(a,b){const m=a.length,n=b.length;let p=Array.from({length:n+1},(_,j)=>j);for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]}
+const TOL=n=>n<=4?0:n<=7?1:n<=12?2:3;
+const near=(a,b)=>a===b||(Math.abs(a.length-b.length)<=TOL(b.length)&&lev(a,b)<=TOL(b.length));
+const ns=x=>x.replace(/ /g,'');
 function judge(s,v){
   const amb=DATA.streets.filter(x=>core(x.n)===core(s.n)).length>1;
   const full=norm(v)===norm(s.n), short=core(v)&&core(v)===core(s.n);
   if(!full&&short&&amb)return 'amb';
-  return !!(full||short);
+  if(full||short)return true;
+  // tolérance orthographe : abréviations, espaces, fautes de frappe
+  const e=expand(v),cv=core(e);if(!cv)return false;
+  if(DATA.streets.some(x=>core(x.n)===cv&&core(x.n)!==core(s.n)))return false; // c'est le nom exact d'une autre rue
+  const fz=near(ns(e),ns(norm(s.n))), sz=near(ns(cv),ns(core(s.n)));
+  if(!fz&&sz&&amb)return 'amb';
+  return fz||sz;
 }
 const AMBMSG=`<b style="color:var(--bleu)">Précise le type</b> (rue, chemin, hameau…) : plusieurs voies portent ce nom.`;
 function checkMuet(){
