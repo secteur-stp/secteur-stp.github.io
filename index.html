@@ -499,7 +499,7 @@ function imposeAsk(d,name){
   const s=p[Math.random()*p.length|0];IM.asked.add(s.n);IM.cur=s;IM.done=false;IM.lv=name;
   s.lay.setStyle({opacity:0});IM.hl=L.polyline(s.g,{color:fond==='ign'?'#e8590c':'#ffb020',weight:9,interactive:false}).addTo(quartLayer);showSens(s);
   updImpose();
-  $('bot').innerHTML=`<div class="fb" id="mMsg" style="opacity:.85">Nomme la rue en orange.</div>
+  $('bot').innerHTML=`<div class="fb" id="mMsg" style="opacity:.85">Nomme la rue en rouge.</div>
    <div class="row"><input id="mName" placeholder="Nom de la rue" autocomplete="off" autocorrect="off" spellcheck="false"></div>
    <div class="row"><button id="mShow">Je ne sais pas</button><button class="y" id="mOk">Valider</button></div>`;
   $('mOk').onclick=imposeCheck;$('mName').onkeydown=e=>{if(e.key==='Enter')imposeCheck()};
